@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/ryotasato0627/musubi/internal/cli/commands"
+	"github.com/ryotasato0627/musubi/internal/core/config"
 )
 
 // 終了コード（design.md 5.1、NFR-06）。
@@ -30,8 +31,8 @@ type GlobalOptions struct {
 }
 
 // NewRootCommand は musubi のルートコマンドを作る。
-// opts には共通オプションの値が入る。
-func NewRootCommand(version string, opts *GlobalOptions) *cobra.Command {
+// opts には共通オプションの値が入る。cfg には、サブコマンドの実行前に読み込んだ設定が入る。
+func NewRootCommand(version string, opts *GlobalOptions, cfg *config.Config) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:           "musubi",
 		Short:         "Claude Code の SKILL を管理し、依存関係を検証・可視化する",
@@ -41,6 +42,19 @@ func NewRootCommand(version string, opts *GlobalOptions) *cobra.Command {
 		Args:          cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
+		},
+		// サブコマンドの実行前に設定ファイルを読み込む。ルート自身・help（ヘルプ表示）と
+		// SkipConfigAnnotation を付けたコマンドは読み込まない。
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			if !cmd.HasParent() || cmd.Name() == "help" || cmd.Annotations[commands.SkipConfigAnnotation] != "" {
+				return nil
+			}
+			loaded, err := config.Load(opts.Config)
+			if err != nil {
+				return err
+			}
+			*cfg = loaded
+			return nil
 		},
 	}
 	// design.md 5.1 に無い completion コマンドを自動で追加しない。
@@ -62,13 +76,19 @@ func NewRootCommand(version string, opts *GlobalOptions) *cobra.Command {
 // Run はコマンドを実行し、終了コードを返す。
 func Run(version string, args []string, stdout, stderr io.Writer) int {
 	var opts GlobalOptions
-	cmd := NewRootCommand(version, &opts)
+	var cfg config.Config
+	cmd := NewRootCommand(version, &opts, &cfg)
 	cmd.SetArgs(args)
+	return execute(cmd, stdout, stderr)
+}
+
+// execute はコマンドを実行し、エラーを終了コードに変換する。
+func execute(cmd *cobra.Command, stdout, stderr io.Writer) int {
 	cmd.SetOut(stdout)
 	cmd.SetErr(stderr)
 	if err := cmd.Execute(); err != nil {
-		// この段階で起き得るエラーは引数・オプションの誤りと init の書き込み失敗。
-		// どちらも使い方の誤りとして扱う。
+		// この段階で起き得るエラーは、引数・オプションの誤り、設定ファイルの誤り（config.Error）、
+		// init の書き込み失敗。どれも使い方・設定の誤りとして扱う。
 		_, _ = fmt.Fprintf(stderr, "musubi: %v\n", err)
 		return ExitUsage
 	}

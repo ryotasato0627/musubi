@@ -28,7 +28,7 @@ func TestF18_Init_Command(t *testing.T) {
 		t.Errorf("stdout = %q", stdout.String())
 	}
 
-	// 2 回目は上書きしない。
+	// 2 回目は上書きしない。既存の設定が壊れていても init は動く。
 	if err := os.WriteFile(config.DefaultPath, []byte("[broken"), 0o644); err != nil {
 		t.Fatal(err)
 	}
