@@ -7,6 +7,8 @@ import (
 	"io"
 
 	"github.com/spf13/cobra"
+
+	"github.com/ryotasato0627/musubi/internal/cli/commands"
 )
 
 // 終了コード（design.md 5.1、NFR-06）。
@@ -41,6 +43,8 @@ func NewRootCommand(version string, opts *GlobalOptions) *cobra.Command {
 			return cmd.Help()
 		},
 	}
+	// design.md 5.1 に無い completion コマンドを自動で追加しない。
+	cmd.CompletionOptions.DisableDefaultCmd = true
 	// cobra 既定の --version は -v の短縮形を付けるため、--verbose と紛れないよう短縮形なしで定義する。
 	cmd.Flags().Bool("version", false, "バージョンを表示する")
 
@@ -50,6 +54,8 @@ func NewRootCommand(version string, opts *GlobalOptions) *cobra.Command {
 	pf.BoolVar(&opts.NoColor, "no-color", false, "色を付けずに出力する")
 	pf.BoolVar(&opts.Quiet, "quiet", false, "出力を減らす")
 	pf.BoolVar(&opts.Verbose, "verbose", false, "詳細を出力する")
+
+	cmd.AddCommand(commands.NewInitCommand(&opts.Config))
 	return cmd
 }
 
@@ -61,7 +67,8 @@ func Run(version string, args []string, stdout, stderr io.Writer) int {
 	cmd.SetOut(stdout)
 	cmd.SetErr(stderr)
 	if err := cmd.Execute(); err != nil {
-		// この段階で起き得るエラーは引数・オプションの誤りだけなので、使い方の誤りとして扱う。
+		// この段階で起き得るエラーは引数・オプションの誤りと init の書き込み失敗。
+		// どちらも使い方の誤りとして扱う。
 		_, _ = fmt.Fprintf(stderr, "musubi: %v\n", err)
 		return ExitUsage
 	}
