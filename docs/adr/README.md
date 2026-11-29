@@ -17,5 +17,5 @@ musubi の設計判断を 1 件ずつ記録する。何を決めたかに加え�
 | [0004](0004-go-version.md) | Go は最新の安定版を使う | 承認 | 2026-11-22 |
 | [0005](0005-ci-github-actions.md) | CI は GitHub Actions で 3 OS を検証する | 承認 | 2026-11-22 |
 | [0006](0006-depguard-layer-rules.md) | レイヤー間の依存方向を depguard で強制する | 承認 | 2026-11-22 |
-| [0007](0007-init-lint-rules-commented.md) | musubi init は [lint.rules] の例をコメントにして生成する | 提案 | 2026-11-29 |
-| [0008](0008-missing-config-flag-file.md) | --config で指定したファイルが無ければ終了コード 2 にする | 提案 | 2026-11-29 |
+| [0007](0007-init-lint-rules-commented.md) | musubi init は [lint.rules] の例をコメントにして生成する | 承認 | 2026-11-29 |
+| [0008](0008-missing-config-flag-file.md) | --config で指定したファイルが無ければ終了コード 2 にする | 承認 | 2026-11-29 |
