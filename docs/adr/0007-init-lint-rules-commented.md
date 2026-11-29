@@ -1,9 +1,9 @@
 # ADR-0007: musubi init は [lint.rules] の例をコメントにして生成する
 
-- 状態: 提案
+- 状態: 承認
 - 日付: 2026-11-29
-- 決定者: 提案: Claude
-- 関連: F-18、docs/plans/v0.1.md の PR-2、design.md 7 章、ADR-0003
+- 決定者: ryotasato0627（PR #6 のレビュー、D1: 案 C）
+- 関連: F-18、docs/plans/v0.1.md の PR-2、PR #6（https://github.com/ryotasato0627/musubi/pull/6#issuecomment-7254960197）、design.md 7 章、ADR-0003
 
 ## 背景
 
@@ -33,10 +33,10 @@ F-18 は `musubi init` が設定ファイルを「既定値で生成」すると
 
 ## 決定
 
-提案は案 C。F-18 の「既定値で生成」を優先し、7 章の例は書き方の見本として残す。人間の判断を待つ（PR-2 の「人間に判断してほしい点」）。
+案 C を採る。F-18 の「既定値で生成」を優先し、7 章の例は書き方の見本として残す。生成内容と 7 章の例の違いは 7 章の注記で明示し、docs と実装の食い違いを残さない。
 
 ## 影響
 
-- 承認されたら、design.md 7 章に注記を 1 行加え、12 章に 1 行追加する（同じ PR か、判断後の修正で）
-- 案 B が選ばれたら、`internal/core/config` の生成内容からコメントを外す
+- design.md 7 章に「`init` は `[lint.rules]` の 2 行をコメントにして生成する」注記を加え、12 章に 1 行追加する（PR #6）
+- `internal/core/config` の生成内容は変えない（案 A の実装のまま）
 - 見直す条件: PR-8 で `[lint.rules]` の既定値を設ける場合
