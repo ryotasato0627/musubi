@@ -37,7 +37,8 @@ metadata:
 
 | ファイル | 書く工程 | 内容 |
 | --- | --- | --- |
-| `task.md` | 0 | 計画の該当 PR の詳細を写したもの（`templates/task.md`） |
+| `task.md` | 0 | 計画の該当 PR の詳細を写したもの（`templates/task.md`）。計画由来の内容だけを書く |
+| `decisions.md` | 1・3・7（メイン） | 人間に判断してほしい点（`templates/decisions.md`）。開発 Agent の報告と `提案` の ADR から **メインが追記** する。reviewer には読ませない |
 | `dev-report.md` | 1 | 開発 Agent の Output |
 | `ac.md` | 2 で作成、4・8 で判定を更新 | 受け入れ条件と判定（`templates/ac.md`）。reviewer が返した `ac.md` 節を **メインが保存** する |
 | `review-<N>.md` | 2・4・8 | reviewer が返した `review` 節を **メインが保存** する（`pr-review` Skill の形式） |
@@ -51,7 +52,7 @@ metadata:
 - **毎回、新しいインスタンスで起動する。** 2・4・8 のたびに Agent ツールで `subagent_type: "reviewer"` を新規に呼ぶ。以前の reviewer に SendMessage で続きを頼まない。`fork` は会話履歴を引き継ぐので使わない
 - **プロンプトに書いてよいのは次だけ**（下のテンプレートどおり）：モード、作業ディレクトリ、ブランチ、マージ先、round 番号
 - **書いてはいけないもの**：開発・修正の経緯や意図、`dev-report.md` / `fix-report-*.md` の内容や要約、「〜を直した」「〜は対応済み」などの申告、メインの会話の要約、前回の reviewer の会話
-- reviewer が判断に使うのは、`task.md` の計画由来の部分、`ac.md`、差分とコード、`docs/`・`.claude/rules/` だけ（`.claude/agents/reviewer.md` の「独立性」）
+- reviewer が判断に使うのは、`task.md`、`ac.md`、差分とコード、`docs/`・`.claude/rules/` だけ（`.claude/agents/reviewer.md` の「独立性」）。開発側のコンテキストは別ファイル（`dev-report.md`・`fix-report-*.md`・`decisions.md`・`log.md`）に置き、`task.md` には書き足さない
 - reviewer はファイルを書かない。返ってきた Output の `review` 節を `review-<N>.md` に、`ac.md` 節を `ac.md` に、メインがそのまま保存する（内容を書き換えない）
 
 ```text
@@ -61,6 +62,7 @@ metadata:
 マージ先: develop
 round: <N>
 読むもの: task.md（計画の範囲：要件・やること・やらないこと・完了の目安）、ac.md（再レビューのみ）、git diff origin/<base>...HEAD
+読まないもの: dev-report.md、fix-report-*.md、decisions.md、log.md
 ```
 
 ## フロー
@@ -96,7 +98,7 @@ resume → 7 判断を反映 → 8 再レビュー（人間の指摘を AC に�
 
 - `task.md` の開発 Agent（`go-dev` / `web-dev`）を **開発モード** で呼ぶ
 - 出力は `dev-report.md`。コミットは `commit-strategy` に従い Agent が行う
-- 開発 Agent が「要件・設計の変更が必要」と報告した部分は実装させず、`task.md` の「人間に判断してほしい点」に移す
+- 開発 Agent が「要件・設計の変更が必要」と報告した部分は実装させず、メインが `decisions.md` に移す（3・7 の修正で報告されたときも同じ）。`task.md` には書かない
 
 ## 2. 初回レビュー（受け入れ条件の定義）
 
@@ -123,7 +125,7 @@ resume → 7 判断を反映 → 8 再レビュー（人間の指摘を AC に�
 
 1. 実績を計画ファイルに書き戻し、`chore: <PR ID> の実績を記録` としてコミットする（「実績の書き戻し」）
 2. `git fetch` し、`git merge-tree --write-tree origin/<base> HEAD` でコンフリクトが無いことを確かめる。あれば `origin/<base>` をマージして解消し、4 をもう 1 回実行する（修正回数に数えない）
-3. `pr-creator` を呼ぶ。渡すもの：作業ディレクトリ、マージ先、`ac.md`、範囲外の指摘、見送った Non-blocking・Question、`task.md` の「人間に判断してほしい点」、Draft にするかどうか
+3. `pr-creator` を呼ぶ。渡すもの：作業ディレクトリ、マージ先、`ac.md`、範囲外の指摘、見送った Non-blocking・Question、`decisions.md`、Draft にするかどうか
 4. PR 番号を計画ファイルに書き、push する（`chore` コミットを追加）
 5. `PR後` の条件があれば、下の「PR 作成後に判定する条件」を行う
 6. 報告して **終了する**（6 は人間の工程）
@@ -210,7 +212,7 @@ CI の結果のように、PR を作らないと判定できない条件（`ac.m
 | 状況 | 扱い |
 | --- | --- |
 | 修正上限で受け入れ条件が未達 | Draft PR にし、本文の先頭に未達の条件と原因を書く。計画を「要見直し」にする |
-| 要件・設計（`docs/`）・決定済み事項（design.md 12 章・承認済みの ADR）・JSON スキーマ・ルール ID / 既定の重大度の変更が必要、または複数案からの設計判断が必要 | その部分は実装せず、`adr-writer` Skill で `提案` の ADR を書き、PR の「人間に判断してほしい点」に ADR へのリンクと推奨を書く。他の作業は進める |
+| 要件・設計（`docs/`）・決定済み事項（design.md 12 章・承認済みの ADR）・JSON スキーマ・ルール ID / 既定の重大度の変更が必要、または複数案からの設計判断が必要 | その部分は実装せず、`adr-writer` Skill で `提案` の ADR を書き、`decisions.md` に ADR へのリンクと推奨を書く（PR の「人間に判断してほしい点」に写る）。他の作業は進める |
 | コンフリクトが解消できない | Draft PR にし、本文に書く |
 | build / vet / golangci-lint / test の失敗が直せない | 受け入れ条件の未達として扱う（Draft PR） |
 
