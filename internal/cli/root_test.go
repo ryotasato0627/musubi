@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/ryotasato0627/musubi/internal/core/config"
 )
 
 func TestRun_NFR06_ExitCode(t *testing.T) {
@@ -40,7 +42,7 @@ func TestRun_NFR06_ExitCode(t *testing.T) {
 
 func TestNewRootCommand_CommonOptions(t *testing.T) {
 	var opts GlobalOptions
-	cmd := NewRootCommand("dev", &opts)
+	cmd := NewRootCommand("dev", &opts, &config.Config{})
 	cmd.SetArgs([]string{"--config", "x/config.toml", "--root", "testdata/a/.claude/skills", "--no-color", "--quiet", "--verbose"})
 	cmd.SetOut(&bytes.Buffer{})
 	if err := cmd.Execute(); err != nil {

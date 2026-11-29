@@ -233,7 +233,7 @@ type FileOperation struct {
 
 ## 7. 設定ファイル
 
-`.musubi/config.toml` に置く。無ければ既定値で動き、`--config` で別の場所も指定できる。
+`.musubi/config.toml` に置く。無ければ既定値で動き、`--config` で別の場所も指定できる。`--config` で指定したファイルが無い場合は終了コード 2 にする（`musubi --config <path> init` はそのパスに生成する。[ADR-0008](../adr/0008-missing-config-flag-file.md)）。
 
 ```toml
 [musubi]
@@ -261,6 +261,8 @@ I001 = "off"
 [new]
 template = ".musubi/templates/default"
 ```
+
+`musubi init` はこの内容を既定値として生成する。ただし `[lint.rules]` の 2 行は上書きの例なので、コメントにして生成する（[ADR-0007](../adr/0007-init-lint-rules-commented.md)）。
 
 ## 8. データモデル
 
@@ -444,7 +446,7 @@ your-repo/
 
 ## 12. 設計判断の記録
 
-（2026-11-21、11-22 に追加）
+（2026-11-21、11-22、11-29 に追加）
 
 決定済み事項の索引。2026-11-22 以降の判断は ADR（[docs/adr/](../adr/README.md)）に背景・比較した案・影響を記録し、この表には 1 行の要約と ADR へのリンクを書く（[ADR-0001](../adr/0001-record-decisions-as-adr.md)）。
 
@@ -472,3 +474,5 @@ your-repo/
 | Go のバージョン | 最新の安定版。CI は go.mod に合わせる（[ADR-0004](../adr/0004-go-version.md)） |
 | CI | GitHub Actions、PR ごとに ubuntu / macos / windows で build・vet・golangci-lint・test・govulncheck・`go mod tidy` 差分確認（[ADR-0005](../adr/0005-ci-github-actions.md)） |
 | 依存方向の強制 | golangci-lint の depguard でレイヤー間の import を制限（[ADR-0006](../adr/0006-depguard-layer-rules.md)） |
+| `init` が生成する `[lint.rules]` | 7 章の例の 2 行はコメントにして生成し、既定値（上書きなし）にする（[ADR-0007](../adr/0007-init-lint-rules-commented.md)） |
+| `--config` のファイルが無いとき | 終了コード 2。既定の場所に無い場合だけ既定値で動く（[ADR-0008](../adr/0008-missing-config-flag-file.md)） |
