@@ -138,7 +138,7 @@ Markdown Parser → Link Extraction → Path Resolver → File Validation → De
 
 共通オプション：`--config <path>`、`--root <dir>`（1 つだけ。既定の `.claude/skills` をテスト用に上書きする）、`--no-color`、`--quiet`、`--verbose`。
 
-終了コード：`0` 成功 ／ `1` lint で error あり（または warning が `--max-warnings` 超過）／ `2` 使い方の誤り・設定エラー。`--max-warnings` の既定は無制限。
+終了コード：`0` 成功 ／ `1` lint で error あり（または warning が `--max-warnings` 超過）、または実行時エラー（I/O の失敗など）／ `2` 使い方の誤り・設定エラー。`--max-warnings` の既定は無制限（終了コードの振り分けは [ADR-0009](../adr/0009-runtime-error-exit-code.md)）。
 
 ### 5.2 出力イメージ
 
@@ -446,7 +446,7 @@ your-repo/
 
 ## 12. 設計判断の記録
 
-（2026-11-21、11-22、11-29 に追加）
+（2026-11-21、11-22、11-29、11-30 に追加）
 
 決定済み事項の索引。2026-11-22 以降の判断は ADR（[docs/adr/](../adr/README.md)）に背景・比較した案・影響を記録し、この表には 1 行の要約と ADR へのリンクを書く（[ADR-0001](../adr/0001-record-decisions-as-adr.md)）。
 
@@ -476,3 +476,4 @@ your-repo/
 | 依存方向の強制 | golangci-lint の depguard でレイヤー間の import を制限（[ADR-0006](../adr/0006-depguard-layer-rules.md)） |
 | `init` が生成する `[lint.rules]` | 7 章の例の 2 行はコメントにして生成し、既定値（上書きなし）にする（[ADR-0007](../adr/0007-init-lint-rules-commented.md)） |
 | `--config` のファイルが無いとき | 終了コード 2。既定の場所に無い場合だけ既定値で動く（[ADR-0008](../adr/0008-missing-config-flag-file.md)） |
+| 実行時エラーの終了コード | 1（I/O の失敗など）。2 は使い方の誤りと設定エラーに限る（[ADR-0009](../adr/0009-runtime-error-exit-code.md)） |
