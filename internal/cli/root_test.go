@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -22,6 +24,8 @@ func TestRun_NFR06_ExitCode(t *testing.T) {
 		{name: "unknown flag is usage error", args: []string{"--unknown"}, wantCode: ExitUsage, wantStderr: "unknown flag: --unknown"},
 		{name: "unknown command is usage error", args: []string{"nope"}, wantCode: ExitUsage, wantStderr: "musubi:"},
 		{name: "-v is not version", args: []string{"-v"}, wantCode: ExitUsage, wantStderr: "unknown shorthand flag"},
+		{name: "unknown flag on subcommand is usage error", args: []string{"init", "--bogus"}, wantCode: ExitUsage, wantStderr: "unknown flag: --bogus"},
+		{name: "extra arg to subcommand is usage error", args: []string{"init", "x"}, wantCode: ExitUsage, wantStderr: "musubi:"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -35,6 +39,27 @@ func TestRun_NFR06_ExitCode(t *testing.T) {
 			}
 			if tt.wantStderr != "" && !strings.Contains(stderr.String(), tt.wantStderr) {
 				t.Errorf("stderr = %q, want to contain %q", stderr.String(), tt.wantStderr)
+			}
+		})
+	}
+}
+
+// 使い方の誤り・設定エラーは 2、それ以外のエラーは実行時エラーとして 1（ADR-0009）。
+func TestExitCode_NFR06_Classification(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want int
+	}{
+		{name: "usage error", err: &usageError{err: errors.New("bad flag")}, want: ExitUsage},
+		{name: "wrapped usage error", err: fmt.Errorf("x: %w", &usageError{err: errors.New("bad")}), want: ExitUsage},
+		{name: "config error", err: &config.Error{Path: "c.toml", Msg: "bad"}, want: ExitUsage},
+		{name: "runtime error", err: errors.New("write failed"), want: ExitFailure},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := exitCode(tt.err); got != tt.want {
+				t.Errorf("exitCode(%v) = %d, want %d", tt.err, got, tt.want)
 			}
 		})
 	}
