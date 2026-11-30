@@ -129,7 +129,7 @@ Markdown Parser → Link Extraction → Path Resolver → File Validation → De
 | `musubi list` | SKILL 一覧 | `--format`, `--filter error\|orphan\|cycle` | F-02 |
 | `musubi show <name>` | 1 SKILL の詳細 | `--format` | F-03 |
 | `musubi new <name>` | 雛形から SKILL を作成 | `--template`, `--requires a,b` | F-05 |
-| `musubi lint [names…]` | 検証 | `--fix`, `--format table\|json\|sarif`, `--max-warnings` | F-04, F-13 |
+| `musubi lint [names…]` | 検証 | `--fix`, `--format table\|json\|sarif`, `--max-warnings`, `--no-ignore` | F-04, F-13 |
 | `musubi deps <name>` | 依存ツリー／逆引き | `--reverse`, `--depth`, `--kind requires,related` | F-07 |
 | `musubi graph` | グラフ出力 | `--format mermaid\|dot\|json`, `-o <file>`, `--focus <name>` | F-08 |
 | `musubi ui` | GUI ビューア起動 | `--port`, `--watch`, `--no-open` | F-09, F-16 |

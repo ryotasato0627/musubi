@@ -30,7 +30,7 @@ func (e *usageError) Error() string { return e.err.Error() }
 func (e *usageError) Unwrap() error { return e.err }
 
 // GlobalOptions は全コマンド共通のオプション（design.md 5.1）。
-// この段階では定義だけで、値を使う処理は各コマンドの実装で追加する。
+// --root は lint が使う。他の値を使う処理は各コマンドの実装で追加する。
 type GlobalOptions struct {
 	Config  string // --config: 設定ファイルのパス（既定は .musubi/config.toml）
 	Root    string // --root: 探索ルートの上書き（テスト用に 1 つだけ）
@@ -79,6 +79,7 @@ func NewRootCommand(version string, opts *GlobalOptions, cfg *config.Config) *co
 	pf.BoolVar(&opts.Verbose, "verbose", false, "詳細を出力する")
 
 	cmd.AddCommand(commands.NewInitCommand(&opts.Config))
+	cmd.AddCommand(commands.NewLintCommand(&opts.Root))
 	markUsageErrors(cmd)
 	return cmd
 }
@@ -124,7 +125,9 @@ func execute(cmd *cobra.Command, stdout, stderr io.Writer) int {
 	if err == nil {
 		return ExitOK
 	}
-	_, _ = fmt.Fprintf(stderr, "musubi: %v\n", err)
+	if !errors.Is(err, commands.ErrLintFailed) {
+		_, _ = fmt.Fprintf(stderr, "musubi: %v\n", err)
+	}
 	return exitCode(err)
 }
 
