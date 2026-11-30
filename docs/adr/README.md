@@ -19,3 +19,4 @@ musubi の設計判断を 1 件ずつ記録する。何を決めたかに加え�
 | [0006](0006-depguard-layer-rules.md) | レイヤー間の依存方向を depguard で強制する | 承認 | 2026-11-22 |
 | [0007](0007-init-lint-rules-commented.md) | musubi init は [lint.rules] の例をコメントにして生成する | 承認 | 2026-11-29 |
 | [0008](0008-missing-config-flag-file.md) | --config で指定したファイルが無ければ終了コード 2 にする | 承認 | 2026-11-29 |
+| [0009](0009-runtime-error-exit-code.md) | 実行時エラーの終了コードは 1 にする | 承認 | 2026-11-30 |
