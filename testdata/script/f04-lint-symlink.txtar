@@ -1,0 +1,42 @@
+# F-04, W007: 探索ルート直下のシンボリックリンクは、実体を解決して SKILL として扱う。
+# リンク先がリポジトリ外なら warning の W007。[symlinks].allowed_targets に書いたリンク先と、
+# リポジトリ内のリンク先には出さない。同じ実体へのリンクは二重に数えない。warning だけなので終了コード 0。
+[!symlink] skip 'シンボリックリンクを作れない環境'
+
+mksymlink repo/.claude/skills/in-repo repo/shared/in-repo
+mksymlink repo/.claude/skills/ext outside/ext
+mksymlink repo/.claude/skills/ok outside/allowed/ok
+mksymlink repo/.claude/skills/alias repo/.claude/skills/local
+cd repo
+
+exitcode 0 musubi lint
+stdout -count=1 '^warn +W007 +ext +SKILL へのシンボリックリンクがリポジトリ外の .*outside/ext を指しています'
+! stdout 'in-repo|alias|local|ok'
+stdout '^0 errors, 1 warning$'
+! stderr .
+
+-- repo/.git/HEAD --
+ref: refs/heads/main
+-- repo/.musubi/config.toml --
+[symlinks]
+allowed_targets = ["../outside/allowed"]
+-- repo/.claude/skills/local/SKILL.md --
+---
+name: local
+description: local skill
+---
+-- repo/shared/in-repo/SKILL.md --
+---
+name: in-repo
+description: shared inside the repository
+---
+-- outside/ext/SKILL.md --
+---
+name: ext
+description: outside the repository
+---
+-- outside/allowed/ok/SKILL.md --
+---
+name: ok
+description: outside but allowed
+---

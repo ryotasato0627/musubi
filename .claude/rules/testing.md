@@ -24,7 +24,8 @@ paths:
 - 入力の SKILL リポジトリは txtar の中に書き、`--root` を使わず作業ディレクトリからの既定の探索で動かす
 - パスを含む出力は、Windows の `\` も通る正規表現で検査する
 - 終了コードは `exitcode <コード> musubi ...`（`cmd/musubi/main_test.go` のカスタムコマンド）で確かめる。`! exec` は 0 以外であることしか確かめられず、1 と 2 を区別できない（ADR-0009）
-- シンボリックリンクは txtar で表せないので、カスタムコマンドで作るか Go のテスト（`t.TempDir()`）で書く。作成できない環境では skip する
+- シンボリックリンクは txtar で表せないので、カスタムコマンド `mksymlink <リンク> <リンク先>`（どちらも作業ディレクトリからの相対）で作るか、Go のテスト（`t.TempDir()`）で書く。作成できない環境では skip する（シナリオでは `[!symlink] skip`）
+- 読めないディレクトリは `chmod 000` で作り、`[!unreadable] stop` で Windows と root の環境を除く（`[unreadable]` は `cmd/musubi/main_test.go` のカスタム条件）
 
 ## よく使うコマンド
 

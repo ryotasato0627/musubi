@@ -1,0 +1,35 @@
+# F-04, E008: リンク切れのシンボリックリンクと読めないディレクトリは error の E008。
+# 探索は続け、他の SKILL の検証も行う。error があるので終了コード 1。
+[!symlink] skip 'シンボリックリンクを作れない環境'
+
+mksymlink .claude/skills/gone nowhere
+
+exitcode 1 musubi lint
+stdout -count=1 '^error +E008 +\.claude[/\\]skills[/\\]gone +シンボリックリンクのリンク先がありません$'
+stdout '^warn +W006 +'
+stdout '^1 error, 1 warning$'
+! stderr .
+
+# 読めないディレクトリ（権限を外しても読めてしまう Windows と root では確かめない）
+[!unreadable] stop
+chmod 000 .claude/skills/locked
+exitcode 1 musubi lint
+stdout -count=1 '^error +E008 +\.claude[/\\]skills[/\\]locked +読み込めません（permission denied）$'
+stdout '^2 errors, 1 warning$'
+chmod 755 .claude/skills/locked
+
+-- .claude/skills/alpha/SKILL.md --
+---
+name: alpha
+description: alpha skill
+---
+-- .claude/skills/locked/SKILL.md --
+---
+name: locked
+description: unreadable skill
+---
+-- .claude/skills/group/nested/SKILL.md --
+---
+name: nested
+description: placed two levels deep
+---
