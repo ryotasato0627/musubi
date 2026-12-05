@@ -1,0 +1,28 @@
+# F-04, F-06, E001, E002, E006: frontmatter の誤りは error で、終了コード 1。
+# 正しい SKILL には診断を出さない。
+
+exitcode 1 musubi lint
+stdout -count=1 '^error +E001 +no-frontmatter +frontmatter がありません'
+stdout -count=1 '^error +E002 +other-name +name "other-name" がディレクトリ名 "renamed" と一致しません$'
+stdout -count=1 '^error +E006 +empty-description +description が空です$'
+! stdout 'alpha'
+stdout '^3 errors, 0 warnings$'
+! stderr .
+
+-- .claude/skills/alpha/SKILL.md --
+---
+name: alpha
+description: alpha skill
+---
+-- .claude/skills/no-frontmatter/SKILL.md --
+# no frontmatter
+-- .claude/skills/renamed/SKILL.md --
+---
+name: other-name
+description: name differs from the directory
+---
+-- .claude/skills/empty-description/SKILL.md --
+---
+name: empty-description
+description: ""
+---
