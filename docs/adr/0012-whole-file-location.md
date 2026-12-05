@@ -3,11 +3,11 @@
 - 状態: 承認
 - 日付: 2026-12-05
 - 決定者: ryotasato0627（PR #8 のレビュー、D2: 案 A）
-- 関連: F-04、W006、NFR-05、docs/plans/v0.1.md の PR-3・PR-16、PR #8（https://github.com/ryotasato0627/musubi/pull/8）、design.md 9 章（`Location`）・5.3 章
+- 関連: F-04、W006、NFR-05、docs/plans/v0.1.md の PR-3・PR-16、PR #8（https://github.com/ryotasato0627/musubi/pull/8）、design.md 8 章（`Location`）・5.3 章
 
 ## 背景
 
-W006（標準配置外の SKILL.md）のように、ファイルの特定の行ではなくファイル全体を指す診断がある。design.md 9 章の `Location` は `file`・`line`・`column` を持つが、ファイル全体を指すときの `line`・`column` の値が決まっていなかった。
+W006（標準配置外の SKILL.md）のように、ファイルの特定の行ではなくファイル全体を指す診断がある。design.md 8 章の `Location` は `file`・`line`・`column` を持つが、ファイル全体を指すときの `line`・`column` の値が決まっていなかった。
 
 ## 検討した案
 
@@ -27,7 +27,7 @@ W006（標準配置外の SKILL.md）のように、ファイルの特定の行�
 
 - 概要: ファイル全体のときは JSON に出さない
 - 良い点: 意味がもっとも明確
-- 悪い点: design.md 9 章のデータモデルと、PR-8 で作る JSON スキーマの契約を変えることになる
+- 悪い点: design.md 8 章のデータモデルと、PR-8 で作る JSON スキーマの契約を変えることになる
 
 ## 決定
 
@@ -35,6 +35,6 @@ W006（標準配置外の SKILL.md）のように、ファイルの特定の行�
 
 ## 影響
 
-- design.md 9 章の `Location` に「`line`・`column` が 0 ならファイル全体」と注記し、12 章に 1 行追加する（PR #8）
+- design.md 8 章の `Location` に「`line`・`column` が 0 ならファイル全体」と注記し、12 章に 1 行追加する（PR #8）
 - SARIF 出力（PR-16）では、行・列が 0 の診断は `region` を省く
 - 見直す条件: JSON の利用者から 0 の扱いが分かりにくいという声が出た場合（案 C を再検討する）
