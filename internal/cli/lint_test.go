@@ -179,8 +179,9 @@ func TestW007_Lint_AllowedTargetsFromConfig(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, f := range []string{filepath.Join(tmp, "outside", "ext", "SKILL.md"), filepath.Join(tmp, "outside", "ok", "SKILL.md")} {
-		if err := os.WriteFile(f, nil, 0o644); err != nil {
+	for _, name := range []string{"ext", "ok"} {
+		src := "---\nname: " + name + "\ndescription: outside the repository\n---\n"
+		if err := os.WriteFile(filepath.Join(tmp, "outside", name, "SKILL.md"), []byte(src), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
