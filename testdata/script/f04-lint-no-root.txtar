@@ -1,0 +1,9 @@
+# F-04, F-01: 探索ルート（.claude/skills）が無ければ SKILL 0 件として扱い、終了コード 0（ADR-0014）。
+
+exitcode 0 musubi lint
+stdout -count=1 '^.'
+stdout '^0 errors, 0 warnings$'
+! stderr .
+
+-- README.md --
+no skills here

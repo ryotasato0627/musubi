@@ -1,0 +1,20 @@
+# F-04, F-01: 標準配置（.claude/skills/<名前>/SKILL.md）だけなら診断は無く、終了コード 0。
+# --root を使わず、作業ディレクトリの .claude/skills を探索する。
+
+exitcode 0 musubi lint
+stdout -count=1 '^.'
+stdout '^0 errors, 0 warnings$'
+! stderr .
+
+-- .claude/skills/alpha/SKILL.md --
+---
+name: alpha
+description: alpha skill
+---
+# alpha
+-- .claude/skills/beta/SKILL.md --
+---
+name: beta
+description: beta skill
+---
+# beta
