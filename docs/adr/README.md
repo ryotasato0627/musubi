@@ -29,3 +29,10 @@ musubi の設計判断を 1 件ずつ記録する。何を決めたかに加え�
 | [0016](0016-repository-root.md) | 「リポジトリ」は .git を持つ最も近い祖先とする | 承認 | 2026-12-05 |
 | [0017](0017-verbose-duplicates.md) | 二重検出で除いたものは --verbose のとき stderr に出し、後続の PR で入れる | 承認 | 2026-12-05 |
 | [0018](0018-duplicate-all-links.md) | 同じ実体を指すものが全部リンクなら、相対パスの昇順で最初のものを残す | 承認 | 2026-12-05 |
+| [0019](0019-non-string-name-description.md) | 文字列でない name は E002、文字列でない description は E006 にする | 承認 | 2026-12-05 |
+| [0020](0020-frontmatter-structure-errors.md) | キーの重複とマップでない frontmatter は E001、空の frontmatter は E002・E006 にする | 承認 | 2026-12-05 |
+| [0021](0021-frontmatter-diagnostic-location.md) | frontmatter の診断の位置は、無ければファイル全体、閉じていない・キーが無ければ 1 行 1 列、値が null ならキーの位置にする | 承認 | 2026-12-05 |
+| [0022](0022-e005-per-group.md) | E005 は同じ name のまとまりごとに 1 件出し、主位置は ID 最小の SKILL にする | 承認 | 2026-12-05 |
+| [0023](0023-blank-description.md) | 空白だけの description は空とみなして E006 にする | 承認 | 2026-12-05 |
+| [0024](0024-e001-yaml-error-message.md) | E001 のメッセージには YAML ライブラリの説明を英語のまま含める | 承認 | 2026-12-05 |
+| [0025](0025-e002-first-violation.md) | E002 は SKILL ごとに最初に見つかった違反を 1 件だけ出す | 承認 | 2026-12-05 |
