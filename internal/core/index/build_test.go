@@ -64,8 +64,8 @@ func TestF01_Build(t *testing.T) {
 		},
 		Duplicates: []Duplicate{{Path: r + "/gamma", Of: r + "/alpha"}},
 		Frontmatters: []Frontmatter{
-			{SkillID: r + "/alpha", File: r + "/alpha/SKILL.md", Fields: parser.Frontmatter{Name: str("alpha", 2, 7), Description: str("a", 3, 14)}},
-			{SkillID: r + "/beta", File: r + "/beta/SKILL.md", Fields: parser.Frontmatter{Name: str("beta", 2, 7), Description: str("b", 3, 14)}},
+			{SkillID: r + "/alpha", File: r + "/alpha/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("alpha", 2, 7), Description: str("a", 3, 14)}},
+			{SkillID: r + "/beta", File: r + "/beta/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("beta", 2, 7), Description: str("b", 3, 14)}},
 		},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -112,5 +112,29 @@ func TestF06_Build_Frontmatter(t *testing.T) {
 	}
 	if len(idx.ScanErrors) != 1 || idx.ScanErrors[0].File != r+"/missing-file/SKILL.md" || idx.ScanErrors[0].Kind != scanner.ErrUnreadable {
 		t.Errorf("ScanErrors = %+v, want one unreadable error for missing-file/SKILL.md", idx.ScanErrors)
+	}
+}
+
+// W001 の元：行数は最後の改行の有無と CRLF によらず同じにする。
+func TestW001_CountLines(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+		want int
+	}{
+		{name: "empty", src: "", want: 0},
+		{name: "one line without newline", src: "a", want: 1},
+		{name: "one line with newline", src: "a\n", want: 1},
+		{name: "blank line", src: "\n", want: 1},
+		{name: "two lines without trailing newline", src: "a\nb", want: 2},
+		{name: "crlf", src: "a\r\nb\r\n", want: 2},
+		{name: "trailing blank lines", src: "a\n\n\n", want: 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := countLines([]byte(tt.src)); got != tt.want {
+				t.Errorf("countLines(%q) = %d, want %d", tt.src, got, tt.want)
+			}
+		})
 	}
 }

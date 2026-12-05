@@ -1,6 +1,7 @@
 package index
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path"
@@ -27,16 +28,18 @@ type Index struct {
 	Links []Link
 	// Duplicates は同じ実体のため Skills から除いたもの。Path の昇順。
 	Duplicates []Duplicate
-	// Frontmatters は各 SKILL の frontmatter（E001・E002・E005・E006 の元）。SkillID の昇順。
+	// Frontmatters は各 SKILL の SKILL ファイルと frontmatter（E001・E002・E005・E006・W001・W003 の元）。SkillID の昇順。
 	// SKILL ファイルを読めなかった SKILL は含まない（ScanErrors に入る）。
 	Frontmatters []Frontmatter
 }
 
-// Frontmatter は SKILL 1 つの frontmatter の事実。
+// Frontmatter は SKILL 1 つの SKILL ファイルと frontmatter の事実。
 type Frontmatter struct {
 	SkillID string
 	// File は SKILL ファイルのパス（探索ルートを含む、/ 区切り）。
 	File string
+	// Lines は SKILL ファイル全体（frontmatter を含む）の行数（W001 の元）。frontmatter を読めなくても数える。
+	Lines int
 	// Fields は読み取った値。Err があれば空。
 	Fields parser.Frontmatter
 	// Err は frontmatter を読めなかった理由（E001 の元）。読めたら nil。
@@ -89,7 +92,7 @@ func Build(scan scanner.Result) *Index {
 			idx.Skills = append(idx.Skills, skill)
 			continue
 		}
-		fm := Frontmatter{SkillID: id, File: path.Join(id, scan.SkillFile)}
+		fm := Frontmatter{SkillID: id, File: path.Join(id, scan.SkillFile), Lines: countLines(src)}
 		fm.Fields, err = parser.ParseFrontmatter(src)
 		if err != nil && !errors.As(err, &fm.Err) {
 			fm.Err = &parser.Error{Kind: parser.ErrSyntax, Message: err.Error()}
@@ -114,4 +117,14 @@ func Build(scan scanner.Result) *Index {
 		idx.Duplicates = append(idx.Duplicates, Duplicate{Path: path.Join(root, d.Rel), Of: path.Join(root, d.Of)})
 	}
 	return idx
+}
+
+// countLines は行数を数える。最後の行が改行で終わっていなくても 1 行と数え、空のファイルは 0 行にする。
+// 改行は LF で数えるので、CRLF も同じ行数になる。
+func countLines(src []byte) int {
+	n := bytes.Count(src, []byte("\n"))
+	if len(src) > 0 && src[len(src)-1] != '\n' {
+		n++
+	}
+	return n
 }
