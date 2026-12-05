@@ -26,7 +26,7 @@ mentions = true                   # 本文中の言及を推論するか
 file_refs = true                  # 他SKILLへのファイル参照を推論するか
 
 [symlinks]
-allowed_targets = []              # リポジトリ外を指してよいリンク先（W007 を出さない）
+allowed_targets = []              # リポジトリ外を指してよいリンク先（W007 を出さない）。相対パスはリポジトリのルートから。そのパスと配下を許可し、glob と ~ は展開しない（ADR-0015）
 
 [ui]
 editor = "vscode"                 # 「エディタで開く」のリンク先: vscode | cursor など

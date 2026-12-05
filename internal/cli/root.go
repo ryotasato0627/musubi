@@ -79,7 +79,7 @@ func NewRootCommand(version string, opts *GlobalOptions, cfg *config.Config) *co
 	pf.BoolVar(&opts.Verbose, "verbose", false, "詳細を出力する")
 
 	cmd.AddCommand(commands.NewInitCommand(&opts.Config))
-	cmd.AddCommand(commands.NewLintCommand(&opts.Root))
+	cmd.AddCommand(commands.NewLintCommand(&opts.Root, cfg))
 	markUsageErrors(cmd)
 	return cmd
 }
