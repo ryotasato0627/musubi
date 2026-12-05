@@ -42,6 +42,7 @@ Scanner は後続すべての処理の入口なので、判断が要る点を先
 | 項目 | 方針 |
 | --- | --- |
 | 探索ルート | `.claude/skills/` の 1 つに固定。`--root` でテスト用に 1 つだけ上書きできる |
+| 探索ルートが無いとき | SKILL 0 件として扱い、エラーにしない（[ADR-0014](../adr/0014-missing-skills-root.md)） |
 | 検出単位 | 探索ルート直下のディレクトリで `SKILL.md` を持つもの（`<root>/<name>/SKILL.md`）。Claude Code の標準配置に合わせる |
 | 検出後の走査 | SKILL を見つけたディレクトリの中は付属ファイルとして扱い、その中でさらに SKILL を探さない |
 | ルート直下の `SKILL.md` | SKILL として扱わず W006 |
@@ -129,7 +130,7 @@ Markdown Parser → Link Extraction → Path Resolver → File Validation → De
 | `musubi list` | SKILL 一覧 | `--format`, `--filter error\|orphan\|cycle` | F-02 |
 | `musubi show <name>` | 1 SKILL の詳細 | `--format` | F-03 |
 | `musubi new <name>` | 雛形から SKILL を作成 | `--template`, `--requires a,b` | F-05 |
-| `musubi lint [names…]` | 検証 | `--fix`, `--format table\|json\|sarif`, `--max-warnings` | F-04, F-13 |
+| `musubi lint [names…]` | 検証 | `--fix`, `--format table\|json\|sarif`, `--max-warnings`, `--no-ignore` | F-04, F-13 |
 | `musubi deps <name>` | 依存ツリー／逆引き | `--reverse`, `--depth`, `--kind requires,related` | F-07 |
 | `musubi graph` | グラフ出力 | `--format mermaid\|dot\|json`, `-o <file>`, `--focus <name>` | F-08 |
 | `musubi ui` | GUI ビューア起動 | `--port`, `--watch`, `--no-open` | F-09, F-16 |
@@ -166,6 +167,8 @@ warn   W001  test-writing  SKILL.md が 500 行を超えています（610 行�
 warn   W004  adr-writer    ../api-review/references/x.md を直接参照しています
 1 error, 2 warnings
 ```
+
+診断は重大度 → ルール ID → 位置 → SKILL → メッセージの順に並ぶ（[ADR-0013](../adr/0013-diagnostic-order.md)）。表・JSON・SARIF で同じ順にする。
 
 ### 5.3 SARIF 出力（`--format sarif`）
 
@@ -309,8 +312,8 @@ type Edge struct {
 
 type Location struct {
 	File   string `json:"file"`
-	Line   int    `json:"line"`
-	Column int    `json:"column"`
+	Line   int    `json:"line"`   // 1 始まり。0 はファイル全体（ADR-0012）
+	Column int    `json:"column"` // 1 始まり。0 はファイル全体
 }
 
 type Diagnostic struct {
@@ -479,3 +482,7 @@ your-repo/
 | `--config` のファイルが無いとき | 終了コード 2。既定の場所に無い場合だけ既定値で動く（[ADR-0008](../adr/0008-missing-config-flag-file.md)） |
 | 実行時エラーの終了コード | 1（I/O の失敗など）。2 は使い方の誤りと設定エラーに限る（[ADR-0009](../adr/0009-runtime-error-exit-code.md)） |
 | E2E テスト | testscript（`github.com/rogpeppe/go-internal`）で、ユースケースだけを `testdata/script/*.txtar` に書く（[ADR-0010](../adr/0010-e2e-testscript.md)） |
+| `--no-ignore` の置き場所 | 探索するコマンド（`lint` など）のオプションにし、共通オプションにはしない（[ADR-0011](../adr/0011-no-ignore-lint-option.md)） |
+| ファイル全体に対する診断の位置 | `line`・`column` を 0 にする（[ADR-0012](../adr/0012-whole-file-location.md)） |
+| 診断の並び順 | 重大度 → ルール ID → 位置 → SKILL → メッセージ。Rules 層で並べ、出力側では並べ替えない（[ADR-0013](../adr/0013-diagnostic-order.md)） |
+| 探索ルートが無いとき | SKILL 0 件として扱い、`lint` は終了コード 0（[ADR-0014](../adr/0014-missing-skills-root.md)） |

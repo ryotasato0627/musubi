@@ -56,3 +56,20 @@ func TestF18_Init_WithConfigFlag(t *testing.T) {
 		t.Errorf("config not created at --config path: %v", err)
 	}
 }
+
+// init の書き込み失敗は実行時エラーとして終了コード 1 にする（ADR-0009）。
+func TestF18_Init_WriteFailureIsRuntimeError(t *testing.T) {
+	t.Chdir(t.TempDir())
+	// 設定ファイルの親にしたい場所をファイルにして、ディレクトリを作れなくする。
+	if err := os.WriteFile("blocker", nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := Run("dev", []string{"--config", filepath.Join("blocker", "c.toml"), "init"}, &stdout, &stderr)
+	if code != ExitFailure {
+		t.Errorf("exit code = %d, want %d (stderr: %q)", code, ExitFailure, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "musubi:") {
+		t.Errorf("stderr = %q, want error message", stderr.String())
+	}
+}

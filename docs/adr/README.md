@@ -21,3 +21,7 @@ musubi の設計判断を 1 件ずつ記録する。何を決めたかに加え�
 | [0008](0008-missing-config-flag-file.md) | --config で指定したファイルが無ければ終了コード 2 にする | 承認 | 2026-11-29 |
 | [0009](0009-runtime-error-exit-code.md) | 実行時エラーの終了コードは 1 にする | 承認 | 2026-11-30 |
 | [0010](0010-e2e-testscript.md) | E2E テストに testscript を使う | 承認 | 2026-12-05 |
+| [0011](0011-no-ignore-lint-option.md) | --no-ignore は lint のオプションにする | 承認 | 2026-12-05 |
+| [0012](0012-whole-file-location.md) | ファイル全体に対する診断の位置は行・列を 0 にする | 承認 | 2026-12-05 |
+| [0013](0013-diagnostic-order.md) | 診断は重大度 → ルール ID → 位置 → SKILL → メッセージの順に並べる | 承認 | 2026-12-05 |
+| [0014](0014-missing-skills-root.md) | 探索ルートが無いときは SKILL 0 件として扱う | 承認 | 2026-12-05 |

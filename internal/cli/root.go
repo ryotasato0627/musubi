@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 
@@ -16,12 +17,20 @@ import (
 const (
 	// ExitOK は成功を表す。
 	ExitOK = 0
+	// ExitFailure は lint で error があったこと、または実行時エラー（I/O の失敗など）を表す（ADR-0009）。
+	ExitFailure = 1
 	// ExitUsage は使い方の誤り・設定エラーを表す。
 	ExitUsage = 2
 )
 
+// usageError は引数・オプションの誤りを表す。終了コード 2 にする。
+type usageError struct{ err error }
+
+func (e *usageError) Error() string { return e.err.Error() }
+func (e *usageError) Unwrap() error { return e.err }
+
 // GlobalOptions は全コマンド共通のオプション（design.md 5.1）。
-// この段階では定義だけで、値を使う処理は各コマンドの実装で追加する。
+// --root は lint が使う。他の値を使う処理は各コマンドの実装で追加する。
 type GlobalOptions struct {
 	Config  string // --config: 設定ファイルのパス（既定は .musubi/config.toml）
 	Root    string // --root: 探索ルートの上書き（テスト用に 1 つだけ）
@@ -70,7 +79,33 @@ func NewRootCommand(version string, opts *GlobalOptions, cfg *config.Config) *co
 	pf.BoolVar(&opts.Verbose, "verbose", false, "詳細を出力する")
 
 	cmd.AddCommand(commands.NewInitCommand(&opts.Config))
+	cmd.AddCommand(commands.NewLintCommand(&opts.Root))
+	markUsageErrors(cmd)
 	return cmd
+}
+
+// markUsageErrors は、cmd とそのサブコマンドの引数・オプションの誤りを usageError で包む。
+// cobra は誤りの種類を区別できる型で返さないため、検証する箇所で包んでおく。
+// AddCommand の後に呼ぶ。
+func markUsageErrors(cmd *cobra.Command) {
+	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
+		return &usageError{err: err}
+	})
+	var mark func(c *cobra.Command)
+	mark = func(c *cobra.Command) {
+		if args := c.Args; args != nil {
+			c.Args = func(c *cobra.Command, a []string) error {
+				if err := args(c, a); err != nil {
+					return &usageError{err: err}
+				}
+				return nil
+			}
+		}
+		for _, sub := range c.Commands() {
+			mark(sub)
+		}
+	}
+	mark(cmd)
 }
 
 // Run はコマンドを実行し、終了コードを返す。
@@ -86,11 +121,25 @@ func Run(version string, args []string, stdout, stderr io.Writer) int {
 func execute(cmd *cobra.Command, stdout, stderr io.Writer) int {
 	cmd.SetOut(stdout)
 	cmd.SetErr(stderr)
-	if err := cmd.Execute(); err != nil {
-		// この段階で起き得るエラーは、引数・オプションの誤り、設定ファイルの誤り（config.Error）、
-		// init の書き込み失敗。どれも使い方・設定の誤りとして扱う。
-		_, _ = fmt.Fprintf(stderr, "musubi: %v\n", err)
-		return ExitUsage
+	err := cmd.Execute()
+	if err == nil {
+		return ExitOK
 	}
-	return ExitOK
+	if !errors.Is(err, commands.ErrLintFailed) {
+		_, _ = fmt.Fprintf(stderr, "musubi: %v\n", err)
+	}
+	return exitCode(err)
+}
+
+// exitCode はエラーを終了コードに振り分ける（design.md 5.1、ADR-0009）。
+// 使い方の誤りと設定エラーは 2、それ以外（lint の error、I/O の失敗など）は 1。
+func exitCode(err error) int {
+	var ue *usageError
+	var ce *config.Error
+	switch {
+	case errors.As(err, &ue), errors.As(err, &ce):
+		return ExitUsage
+	default:
+		return ExitFailure
+	}
 }
