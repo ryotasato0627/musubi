@@ -44,6 +44,16 @@ type Frontmatter struct {
 	Name *Value
 	// Description は description キーの値。キーが無ければ nil。
 	Description *Value
+	// Keys は最上位のキー。書かれた順に並ぶ（W003 の元）。入れ子のキー（metadata の中など）は含まない。
+	Keys []Key
+}
+
+// Key は frontmatter の最上位のキー 1 つ。
+type Key struct {
+	// Name はキーの文字列。文字列でないキー（数値など）は YAML 上の表記。
+	Name string
+	// Pos はキーの位置。
+	Pos Pos
 }
 
 // ErrorKind は frontmatter を読めなかった理由の種類。
@@ -123,8 +133,10 @@ func ParseFrontmatter(src []byte) (Frontmatter, error) {
 	for _, mv := range values {
 		key, ok := keyString(mv.Key)
 		if !ok {
+			fm.Keys = append(fm.Keys, Key{Name: mv.Key.String(), Pos: pos(mv.Key)})
 			continue
 		}
+		fm.Keys = append(fm.Keys, Key{Name: key, Pos: pos(mv.Key)})
 		switch key {
 		case "name":
 			fm.Name = value(mv, decoded[key])

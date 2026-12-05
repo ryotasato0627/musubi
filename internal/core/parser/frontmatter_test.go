@@ -49,8 +49,41 @@ func TestF06_ParseFrontmatter(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ParseFrontmatter: %v", err)
 			}
+			got.Keys = nil // キーの一覧は TestW003_ParseFrontmatter_Keys で確かめる
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("ParseFrontmatter =\n%s\nwant\n%s", dump(got), dump(tt.want))
+			}
+		})
+	}
+}
+
+// W003 の元：最上位のキーを書かれた順に、キーの位置つきで取り出す。入れ子のキーは含めない。
+func TestW003_ParseFrontmatter_Keys(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+		want []Key
+	}{
+		{name: "in written order", src: "---\nname: a\ndescription: d\nlicense: MIT\n---\n",
+			want: []Key{{Name: "name", Pos: Pos{Line: 2, Column: 1}}, {Name: "description", Pos: Pos{Line: 3, Column: 1}}, {Name: "license", Pos: Pos{Line: 4, Column: 1}}}},
+		{name: "nested keys are excluded", src: "---\nmetadata:\n  deps.requires: a\n  foo: bar\nname: a\n---\n",
+			want: []Key{{Name: "metadata", Pos: Pos{Line: 2, Column: 1}}, {Name: "name", Pos: Pos{Line: 5, Column: 1}}}},
+		{name: "quoted key", src: "---\n\"x-y\": 1\n---\n",
+			want: []Key{{Name: "x-y", Pos: Pos{Line: 2, Column: 1}}}},
+		{name: "null value", src: "---\nfoo:\n---\n",
+			want: []Key{{Name: "foo", Pos: Pos{Line: 2, Column: 1}}}},
+		{name: "non-string key", src: "---\n123: x\n---\n",
+			want: []Key{{Name: "123", Pos: Pos{Line: 2, Column: 1}}}},
+		{name: "empty frontmatter", src: "---\n---\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseFrontmatter([]byte(tt.src))
+			if err != nil {
+				t.Fatalf("ParseFrontmatter: %v", err)
+			}
+			if !reflect.DeepEqual(got.Keys, tt.want) {
+				t.Errorf("Keys = %+v, want %+v", got.Keys, tt.want)
 			}
 		})
 	}
