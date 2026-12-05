@@ -185,7 +185,7 @@ CI の結果のように、PR を作らないと判定できない条件（`ac.m
 | --- | --- |
 | 状態 | `PR作成済` / `Draft` |
 | PR | `#<番号>` |
-| 実績行数 | `git diff --shortstat origin/<base>...HEAD` から、生成物・`go.sum`・`testdata` のフィクスチャ・`docs/plans/` を除いた行数 |
+| 実績行数 | `git diff --numstat origin/<base>...HEAD` から、生成物・`go.sum`・`testdata/` のフィクスチャ（`testdata/script/*.txtar` は E2E のテストなので数える）・`docs/plans/`・`docs/adr/`・`docs/spec/` を除いた行数。除いた `docs/adr/`・`docs/spec/` の行数は、PR 本文の「計画との差」に別に書く |
 | 修正回数 | 3・7 の通算 |
 | Agent 起動 | `log.md` の Agent 起動の行数（開発・修正・test-writer・reviewer・pr-creator の合計） |
 | 範囲外の指摘 | 件数。内容は計画の「次の候補（範囲外の指摘から）」に追記する |
