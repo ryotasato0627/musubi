@@ -1,0 +1,23 @@
+# F-04, W003: 許可リスト外の frontmatter キーは warning。warning だけなら終了コード 0（design.md 5.1）。
+# claude-code プロファイルのキーと、metadata の中のキーは W003 にしない。
+
+exitcode 0 musubi lint
+stdout -count=1 '^warn +W003 +extra-key +frontmatter のキー "version" は claude-code プロファイルで許可されていません'
+! stdout 'alpha'
+stdout '^0 errors, 1 warning$'
+! stderr .
+
+-- .claude/skills/alpha/SKILL.md --
+---
+name: alpha
+description: alpha skill
+user-invocable: false
+metadata:
+  version: "1.0.0"
+---
+-- .claude/skills/extra-key/SKILL.md --
+---
+name: extra-key
+description: has a key outside the claude-code profile
+version: 1.0.0
+---

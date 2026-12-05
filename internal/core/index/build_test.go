@@ -50,6 +50,7 @@ func TestF01_Build(t *testing.T) {
 	str := func(text string, line, col int) *parser.Value {
 		return &parser.Value{Kind: parser.KindString, Text: text, Pos: parser.Pos{Line: line, Column: col}}
 	}
+	keys := []parser.Key{{Name: "name", Pos: parser.Pos{Line: 2, Column: 1}}, {Name: "description", Pos: parser.Pos{Line: 3, Column: 1}}}
 	want := &Index{
 		Root: r,
 		Skills: []Skill{
@@ -64,8 +65,8 @@ func TestF01_Build(t *testing.T) {
 		},
 		Duplicates: []Duplicate{{Path: r + "/gamma", Of: r + "/alpha"}},
 		Frontmatters: []Frontmatter{
-			{SkillID: r + "/alpha", File: r + "/alpha/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("alpha", 2, 7), Description: str("a", 3, 14)}},
-			{SkillID: r + "/beta", File: r + "/beta/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("beta", 2, 7), Description: str("b", 3, 14)}},
+			{SkillID: r + "/alpha", File: r + "/alpha/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("alpha", 2, 7), Description: str("a", 3, 14), Keys: keys}},
+			{SkillID: r + "/beta", File: r + "/beta/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("beta", 2, 7), Description: str("b", 3, 14), Keys: keys}},
 		},
 	}
 	if !reflect.DeepEqual(got, want) {
