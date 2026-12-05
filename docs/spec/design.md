@@ -48,7 +48,8 @@ Scanner は後続すべての処理の入口なので、判断が要る点を先
 | ルート直下の `SKILL.md` | SKILL として扱わず W006 |
 | ネストした SKILL（`internal/security/SKILL.md` など） | SKILL として扱わず W006。`name` は親ディレクトリ名と一致させる必要があるため、分類用フォルダを許すと名前が衝突しやすい |
 | シンボリックリンク | ルート直下のディレクトリへのリンクに限り、実体を解決して SKILL として扱う（共有 SKILL をリンクで置く運用に対応するため）。リンク先がリポジトリ外なら W007（設定 `[symlinks].allowed_targets` に書いたものは除く）。SKILL 内部のディレクトリへのリンクはたどらない（無限ループとルート外への脱出を防ぐ） |
-| 二重検出 | 実体パスで重複を除き、リンク側を除外する（`--verbose` で表示） |
+| 二重検出 | 実体パスで重複を除き、リンク側を除外する。全部がリンクなら探索ルートからの相対パスの昇順で最初のものを残す（[ADR-0018](../adr/0018-duplicate-all-links.md)）。除いたものは `--verbose` のとき stderr に 1 行ずつ出す（[ADR-0017](../adr/0017-verbose-duplicates.md)） |
+| リポジトリの範囲 | 探索ルートから上へたどり、`.git`（ディレクトリまたはファイル）を持つ最初のディレクトリ。無ければ探索ルート。W007・W004 の「リポジトリ外」はこれで判定する（[ADR-0016](../adr/0016-repository-root.md)） |
 | `.gitignore` | ネストした `.gitignore` と `.git/info/exclude` を含めて従い、除外対象には入らない。go-git の gitignore パッケージで判定し、git コマンドには依存しない。`--no-ignore` で無効化 |
 | 読み取りエラー | 握りつぶさず E008 として診断に出す。探索は続行し、終了コードは 1 |
 
@@ -252,7 +253,7 @@ mentions = true                   # 本文中の言及を推論するか
 file_refs = true                  # 他SKILLへのファイル参照を推論するか
 
 [symlinks]
-allowed_targets = []              # リポジトリ外を指してよいリンク先（W007 を出さない）
+allowed_targets = []              # リポジトリ外を指してよいリンク先（W007 を出さない）。相対パスはリポジトリのルートから。そのパスと配下を許可し、glob と ~ は展開しない（ADR-0015）
 
 [ui]
 editor = "vscode"                 # 「エディタで開く」のリンク先: vscode | cursor など
@@ -486,3 +487,7 @@ your-repo/
 | ファイル全体に対する診断の位置 | `line`・`column` を 0 にする（[ADR-0012](../adr/0012-whole-file-location.md)） |
 | 診断の並び順 | 重大度 → ルール ID → 位置 → SKILL → メッセージ。Rules 層で並べ、出力側では並べ替えない（[ADR-0013](../adr/0013-diagnostic-order.md)） |
 | 探索ルートが無いとき | SKILL 0 件として扱い、`lint` は終了コード 0（[ADR-0014](../adr/0014-missing-skills-root.md)） |
+| `allowed_targets` の書き方 | 相対パスはリポジトリのルートから解決し、そのパスと配下を許可する。glob と `~` は展開しない（[ADR-0015](../adr/0015-allowed-targets-paths.md)） |
+| リポジトリの範囲 | `.git` を持つ最も近い祖先。無ければ探索ルート（[ADR-0016](../adr/0016-repository-root.md)） |
+| 二重検出の表示 | 除いたものは `--verbose` のとき stderr に 1 行ずつ出す。実装は後続の PR（[ADR-0017](../adr/0017-verbose-duplicates.md)） |
+| 二重検出で全部がリンクのとき | 探索ルートからの相対パスの昇順で最初のものを残す（[ADR-0018](../adr/0018-duplicate-all-links.md)） |

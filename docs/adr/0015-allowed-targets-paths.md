@@ -1,9 +1,9 @@
 # ADR-0015: `[symlinks].allowed_targets` の相対パスはリポジトリのルートから解決する
 
-- 状態: 提案
+- 状態: 承認
 - 日付: 2026-12-05
-- 決定者: 提案: Claude
-- 関連: W007、docs/plans/v0.1.md の PR-12、design.md 2・7 章、ADR-0016
+- 決定者: ryotasato0627（PR #12 のレビュー、D1: 案 A）
+- 関連: W007、docs/plans/v0.1.md の PR-12、design.md 2・7 章、ADR-0016、PR #12（https://github.com/ryotasato0627/musubi/pull/12#issuecomment-7432495300）
 
 ## 背景
 
@@ -31,9 +31,9 @@ design.md 7 章の `[symlinks].allowed_targets` は「リポジトリ外を指�
 
 ## 決定
 
-（提案）案 A。PR-12 の実装もこちら。
+案 A を採る（PR-12 の実装もこちら）。
 
 ## 影響
 
-- 承認されたら design.md 7 章の `allowed_targets` の説明に 1 行足し、12 章に 1 行追加する
+- design.md 7 章の `allowed_targets` の説明に 1 行足し、12 章に 1 行追加する
 - 見直す条件: 利用者ごとに異なる共有ディレクトリを許したい要望が出た場合

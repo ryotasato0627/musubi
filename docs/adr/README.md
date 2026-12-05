@@ -25,5 +25,7 @@ musubi の設計判断を 1 件ずつ記録する。何を決めたかに加え�
 | [0012](0012-whole-file-location.md) | ファイル全体に対する診断の位置は行・列を 0 にする | 承認 | 2026-12-05 |
 | [0013](0013-diagnostic-order.md) | 診断は重大度 → ルール ID → 位置 → SKILL → メッセージの順に並べる | 承認 | 2026-12-05 |
 | [0014](0014-missing-skills-root.md) | 探索ルートが無いときは SKILL 0 件として扱う | 承認 | 2026-12-05 |
-| [0015](0015-allowed-targets-paths.md) | `[symlinks].allowed_targets` の相対パスはリポジトリのルートから解決する | 提案 | 2026-12-05 |
-| [0016](0016-repository-root.md) | 「リポジトリ」は .git を持つ最も近い祖先とする | 提案 | 2026-12-05 |
+| [0015](0015-allowed-targets-paths.md) | `[symlinks].allowed_targets` の相対パスはリポジトリのルートから解決する | 承認 | 2026-12-05 |
+| [0016](0016-repository-root.md) | 「リポジトリ」は .git を持つ最も近い祖先とする | 承認 | 2026-12-05 |
+| [0017](0017-verbose-duplicates.md) | 二重検出で除いたものは --verbose のとき stderr に出し、後続の PR で入れる | 承認 | 2026-12-05 |
+| [0018](0018-duplicate-all-links.md) | 同じ実体を指すものが全部リンクなら、相対パスの昇順で最初のものを残す | 承認 | 2026-12-05 |
