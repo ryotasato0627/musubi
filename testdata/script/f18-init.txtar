@@ -1,0 +1,25 @@
+# F-18: musubi init は .musubi/config.toml を既定値で生成し、.gitignore に退避先を追加する。
+# 2 回目は既存の設定を上書きしない。
+
+exec musubi init
+stdout '^\.musubi[/\\]config\.toml を作成しました$'
+stdout '^\.gitignore に \.musubi/backup/ を追加しました$'
+! stderr .
+exists .musubi/config.toml
+grep '^profile = "claude-code"' .musubi/config.toml
+cmp .gitignore want.gitignore
+
+# 2 回目：設定ファイルは上書きせず、.gitignore にも重ねて追加しない。
+cp edited.toml .musubi/config.toml
+exec musubi init
+stdout '^\.musubi[/\\]config\.toml は既にあるため上書きしません$'
+! stdout '追加しました'
+! stderr .
+cmp .musubi/config.toml edited.toml
+cmp .gitignore want.gitignore
+
+-- want.gitignore --
+.musubi/backup/
+-- edited.toml --
+[musubi]
+schema = 1

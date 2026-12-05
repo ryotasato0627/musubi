@@ -1,0 +1,25 @@
+# F-04, W006: 標準配置外の SKILL.md は warning。warning だけなら終了コード 0（design.md 5.1）。
+# パスの区切りは Windows の \ も通るように検査する。
+
+exitcode 0 musubi lint
+stdout '^warn +W006 +\.claude[/\\]skills[/\\]SKILL\.md +'
+stdout '^warn +W006 +\.claude[/\\]skills[/\\]group[/\\]nested[/\\]SKILL\.md +'
+! stdout 'alpha'
+stdout '^0 errors, 2 warnings$'
+! stderr .
+
+-- .claude/skills/SKILL.md --
+---
+name: root-level
+description: placed directly under the skills root
+---
+-- .claude/skills/alpha/SKILL.md --
+---
+name: alpha
+description: alpha skill
+---
+-- .claude/skills/group/nested/SKILL.md --
+---
+name: nested
+description: placed two levels deep
+---

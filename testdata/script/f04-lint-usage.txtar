@@ -1,0 +1,17 @@
+# F-04, NFR-06: 使い方の誤りは終了コード 2。メッセージは stderr に出し、stdout には何も出さない（design.md 5.1、ADR-0009）。
+
+# 未知のオプション
+exitcode 2 musubi lint --bogus
+! stdout .
+stderr '^musubi: unknown flag: --bogus$'
+
+# 位置引数は受け付けない
+exitcode 2 musubi lint alpha
+! stdout .
+stderr '^musubi: '
+
+-- .claude/skills/alpha/SKILL.md --
+---
+name: alpha
+description: alpha skill
+---

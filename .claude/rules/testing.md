@@ -17,12 +17,13 @@ paths:
 
 ## E2E テスト（testscript。ADR-0010）
 
-導入は v0.1 の計画に追加する PR で行う（予定）。それまで `testdata/script/` と `cmd/musubi` のテストは無い。
+テストは `cmd/musubi/main_test.go`（`TestMain` で `musubi` をコマンドとして登録）、シナリオは `testdata/script/*.txtar`。`go test ./cmd/musubi -run TestE2E/<ファイル名> -v` で 1 つだけ実行できる。
 
 - シナリオは `testdata/script/<ユースケース>.txtar` に 1 ユースケース 1 ファイルで書く（`testdata/script/` はフィクスチャのケース名には使わない）。ファイル名と先頭のコメントに要件 ID を入れる（例 `f04-lint-nested.txtar` の先頭に `# F-04: ...`）
 - 対象はユースケースだけ。各コマンドの代表的な使い方と、終了コード・stdout・stderr を確かめる。検証ルールごとの網羅は単体・結合テストで行い、E2E に持ち込まない
 - 入力の SKILL リポジトリは txtar の中に書き、`--root` を使わず作業ディレクトリからの既定の探索で動かす
 - パスを含む出力は、Windows の `\` も通る正規表現で検査する
+- 終了コードは `exitcode <コード> musubi ...`（`cmd/musubi/main_test.go` のカスタムコマンド）で確かめる。`! exec` は 0 以外であることしか確かめられず、1 と 2 を区別できない（ADR-0009）
 - シンボリックリンクは txtar で表せないので、カスタムコマンドで作るか Go のテスト（`t.TempDir()`）で書く。作成できない環境では skip する
 
 ## よく使うコマンド
