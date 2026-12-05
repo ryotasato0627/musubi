@@ -424,6 +424,7 @@ musubi/
 │   └── index.schema.json   # JSON 出力の契約。Go の構造体と GUI 側の TS 型の両方がこれに従う
 ├── templates/default/      # musubi new の既定雛形（go:embed で同梱）
 └── testdata/               # 正常・異常パターンの SKILL を置いた小さなリポジトリ群
+    └── script/             # E2E テストのシナリオ（testscript の txtar。ADR-0010）
 ```
 
 **導入先リポジトリ（init 後）**
@@ -446,7 +447,7 @@ your-repo/
 
 ## 12. 設計判断の記録
 
-（2026-11-21、11-22、11-29、11-30 に追加）
+（2026-11-21、11-22、11-29、11-30、12-05 に追加）
 
 決定済み事項の索引。2026-11-22 以降の判断は ADR（[docs/adr/](../adr/README.md)）に背景・比較した案・影響を記録し、この表には 1 行の要約と ADR へのリンクを書く（[ADR-0001](../adr/0001-record-decisions-as-adr.md)）。
 
@@ -477,3 +478,4 @@ your-repo/
 | `init` が生成する `[lint.rules]` | 7 章の例の 2 行はコメントにして生成し、既定値（上書きなし）にする（[ADR-0007](../adr/0007-init-lint-rules-commented.md)） |
 | `--config` のファイルが無いとき | 終了コード 2。既定の場所に無い場合だけ既定値で動く（[ADR-0008](../adr/0008-missing-config-flag-file.md)） |
 | 実行時エラーの終了コード | 1（I/O の失敗など）。2 は使い方の誤りと設定エラーに限る（[ADR-0009](../adr/0009-runtime-error-exit-code.md)） |
+| E2E テスト | testscript（`github.com/rogpeppe/go-internal`）で、ユースケースだけを `testdata/script/*.txtar` に書く（[ADR-0010](../adr/0010-e2e-testscript.md)） |

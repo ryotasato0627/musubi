@@ -20,3 +20,4 @@ musubi の設計判断を 1 件ずつ記録する。何を決めたかに加え�
 | [0007](0007-init-lint-rules-commented.md) | musubi init は [lint.rules] の例をコメントにして生成する | 承認 | 2026-11-29 |
 | [0008](0008-missing-config-flag-file.md) | --config で指定したファイルが無ければ終了コード 2 にする | 承認 | 2026-11-29 |
 | [0009](0009-runtime-error-exit-code.md) | 実行時エラーの終了コードは 1 にする | 承認 | 2026-11-30 |
+| [0010](0010-e2e-testscript.md) | E2E テストに testscript を使う | 承認 | 2026-12-05 |
