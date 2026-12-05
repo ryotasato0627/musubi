@@ -47,6 +47,8 @@ type ScanError struct {
 type Result struct {
 	// Root は探索ルート（filepath.Clean 済み）。
 	Root string
+	// SkillFile は SKILL の本体ファイル名（Options.SkillFile）。
+	SkillFile string
 	// SkillDirs は SKILL のディレクトリ（<root>/<name>）。ルートからの相対パス（/ 区切り）の昇順。
 	SkillDirs []string
 	// Misplaced は標準配置外の SKILL ファイル（ルート直下、または 2 階層以上の深さ）。
@@ -95,7 +97,7 @@ type Duplicate struct {
 // 絶対パスを得られないなど、探索を始められないときだけエラーを返す。
 func Scan(root string, opts Options) (Result, error) {
 	root = filepath.Clean(root)
-	res := Result{Root: root, SkillDirs: []string{}, Misplaced: []string{}, Errors: []ScanError{}, Links: []Link{}, Duplicates: []Duplicate{}}
+	res := Result{Root: root, SkillFile: opts.SkillFile, SkillDirs: []string{}, Misplaced: []string{}, Errors: []ScanError{}, Links: []Link{}, Duplicates: []Duplicate{}}
 
 	info, err := os.Stat(root)
 	if errors.Is(err, fs.ErrNotExist) {
