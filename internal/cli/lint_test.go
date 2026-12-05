@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -161,6 +162,57 @@ func TestF04_Lint_ErrorExitCode(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := execute(root, &stdout, &stderr); code != ExitFailure {
 		t.Errorf("exit code = %d, want %d", code, ExitFailure)
+	}
+	if stderr.Len() != 0 {
+		t.Errorf("stderr = %q, want empty", stderr.String())
+	}
+}
+
+// W007・E008: [symlinks].allowed_targets を設定から読み、リポジトリ外へのリンクの警告を外す。
+// リンク切れは error で終了コード 1。
+func TestW007_Lint_AllowedTargetsFromConfig(t *testing.T) {
+	tmp := t.TempDir()
+	repo := filepath.Join(tmp, "repo")
+	root := filepath.Join(repo, ".claude", "skills")
+	for _, d := range []string{filepath.Join(repo, ".git"), filepath.Join(tmp, "outside", "ext"), filepath.Join(tmp, "outside", "ok"), root} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range []string{filepath.Join(tmp, "outside", "ext", "SKILL.md"), filepath.Join(tmp, "outside", "ok", "SKILL.md")} {
+		if err := os.WriteFile(f, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"ext", "ok", "gone"} {
+		if err := os.Symlink(filepath.Join("..", "..", "..", "outside", name), filepath.Join(root, name)); err != nil {
+			if runtime.GOOS == "windows" {
+				t.Skipf("シンボリックリンクを作れない環境（Windows の権限）: %v", err)
+			}
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(repo)
+	if err := os.MkdirAll(".musubi", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config.DefaultPath, []byte("[symlinks]\nallowed_targets = [\"../outside/ok\"]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := Run("dev", []string{"lint"}, &stdout, &stderr); code != ExitFailure {
+		t.Fatalf("exit code = %d, want %d (stdout: %q, stderr: %q)", code, ExitFailure, stdout.String(), stderr.String())
+	}
+	lines := strings.Split(strings.TrimSuffix(stdout.String(), "\n"), "\n")
+	var got []string
+	for _, l := range lines {
+		f := strings.Fields(l)
+		got = append(got, strings.Join(f[:min(3, len(f))], " "))
+	}
+	want := []string{"error E008 .claude/skills/gone", "warn W007 ext", "1 error, 1"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("stdout = %q, want lines starting with %q", stdout.String(), want)
 	}
 	if stderr.Len() != 0 {
 		t.Errorf("stderr = %q, want empty", stderr.String())

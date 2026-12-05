@@ -19,21 +19,11 @@ type ignorer struct {
 	patterns []gitignore.Pattern
 }
 
-// newIgnorer は探索ルート root の親までの除外規則を読み込む。root 自身の .gitignore は enter で読む。
+// newIgnorer は探索ルート abs（絶対パス）の親までの除外規則を読み込む。root 自身の .gitignore は enter で読む。
+// base はリポジトリのルート（無ければ abs）。
 // 優先度の低いものから順に、.git/info/exclude、リポジトリのルートから root の親までの .gitignore を並べる。
 // 読めない規則のファイルは report に渡して飛ばす。
-func newIgnorer(root string, report func(string, error)) (*ignorer, error) {
-	abs, err := filepath.Abs(root)
-	if err != nil {
-		return nil, fmt.Errorf("探索ルート %s の絶対パスを得られません: %w", root, err)
-	}
-	base, err := findRepoRoot(abs)
-	if errors.Is(err, errNotFound) {
-		base = abs
-	} else if err != nil {
-		return nil, err
-	}
-
+func newIgnorer(abs, base string, report func(string, error)) *ignorer {
 	ig := &ignorer{base: base}
 	if info, err := os.Stat(filepath.Join(base, ".git")); err == nil && info.IsDir() {
 		ig.patterns = append(ig.patterns, readPatterns(filepath.Join(base, ".git", "info", "exclude"), nil, report)...)
@@ -41,14 +31,15 @@ func newIgnorer(root string, report func(string, error)) (*ignorer, error) {
 
 	rel, err := filepath.Rel(base, abs)
 	if err != nil {
-		return nil, fmt.Errorf("探索ルート %s の相対パスを得られません: %w", root, err)
+		report(abs, err)
+		return ig
 	}
 	comps := splitPath(rel)
 	for i := range comps {
 		dir := filepath.Join(append([]string{base}, comps[:i]...)...)
 		ig.patterns = append(ig.patterns, readPatterns(filepath.Join(dir, ".gitignore"), comps[:i], report)...)
 	}
-	return ig, nil
+	return ig
 }
 
 // enter は dir の .gitignore を加えた除外規則を返す。ig 自身は変えない。

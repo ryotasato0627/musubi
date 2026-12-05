@@ -17,6 +17,25 @@ type Index struct {
 	Misplaced []string
 	// ScanErrors は探索エラー（E008 の元）。File の昇順。
 	ScanErrors []ScanError
+	// Links はルート直下の SKILL へのシンボリックリンク（W007 の元）。Path の昇順。
+	// 二重検出で Skills から除いたものも含む。
+	Links []Link
+	// Duplicates は同じ実体のため Skills から除いたもの。Path の昇順。
+	Duplicates []Duplicate
+}
+
+// Link はルート直下の SKILL へのシンボリックリンク 1 つの事実。
+type Link struct {
+	Path        string // リンク自身（探索ルートを含むパス、/ 区切り）
+	Target      string // リンク先の実体パス（絶対パス、/ 区切り）
+	OutsideRepo bool   // リンク先がリポジトリの外
+	Allowed     bool   // リンク先が [symlinks].allowed_targets に含まれる
+}
+
+// Duplicate は二重検出で除いた SKILL 1 つ。
+type Duplicate struct {
+	Path string // 除いたもの（探索ルートを含むパス、/ 区切り）
+	Of   string // 残した SKILL の ID
 }
 
 // ScanError は探索エラー 1 件の事実。
@@ -36,6 +55,8 @@ func Build(scan scanner.Result) *Index {
 		Skills:     make([]Skill, 0, len(scan.SkillDirs)),
 		Misplaced:  make([]string, 0, len(scan.Misplaced)),
 		ScanErrors: make([]ScanError, 0, len(scan.Errors)),
+		Links:      make([]Link, 0, len(scan.Links)),
+		Duplicates: make([]Duplicate, 0, len(scan.Duplicates)),
 	}
 	for _, dir := range scan.SkillDirs {
 		id := path.Join(root, dir)
@@ -46,6 +67,12 @@ func Build(scan scanner.Result) *Index {
 	}
 	for _, e := range scan.Errors {
 		idx.ScanErrors = append(idx.ScanErrors, ScanError{File: filepath.ToSlash(e.Path), Kind: e.Kind, Err: e.Err})
+	}
+	for _, l := range scan.Links {
+		idx.Links = append(idx.Links, Link{Path: path.Join(root, l.Rel), Target: filepath.ToSlash(l.Target), OutsideRepo: l.OutsideRepo, Allowed: l.Allowed})
+	}
+	for _, d := range scan.Duplicates {
+		idx.Duplicates = append(idx.Duplicates, Duplicate{Path: path.Join(root, d.Rel), Of: path.Join(root, d.Of)})
 	}
 	return idx
 }

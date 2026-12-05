@@ -7,6 +7,7 @@ import (
 
 	"github.com/ryotasato0627/musubi/internal/adapters/claude"
 	"github.com/ryotasato0627/musubi/internal/cli/render"
+	"github.com/ryotasato0627/musubi/internal/core/config"
 	"github.com/ryotasato0627/musubi/internal/core/index"
 	"github.com/ryotasato0627/musubi/internal/core/scanner"
 	"github.com/ryotasato0627/musubi/internal/rules"
@@ -16,15 +17,19 @@ import (
 // 診断と要約は出力済みなので、呼び出し側はメッセージを重ねて表示しない。
 var ErrLintFailed = errors.New("lint で error が見つかりました")
 
-// NewLintCommand は musubi lint（F-04）を作る。root は --root の値を指す。
-func NewLintCommand(root *string) *cobra.Command {
+// NewLintCommand は musubi lint（F-04）を作る。root は --root の値を、cfg は実行前に読み込んだ設定を指す。
+func NewLintCommand(root *string, cfg *config.Config) *cobra.Command {
 	var noIgnore bool
 	cmd := &cobra.Command{
 		Use:   "lint",
 		Short: "SKILL を検証する",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			snap, err := buildSnapshot(*root, noIgnore)
+			snap, err := buildSnapshot(*root, scanner.Options{
+				SkillFile:      claude.SkillFile,
+				NoIgnore:       noIgnore,
+				AllowedTargets: cfg.Symlinks.AllowedTargets,
+			})
 			if err != nil {
 				return err
 			}
@@ -40,11 +45,11 @@ func NewLintCommand(root *string) *cobra.Command {
 
 // buildSnapshot は探索ルートを走査し、検証ルールを適用した IndexSnapshot を作る。
 // root が空なら Claude Code の探索ルート（.claude/skills）を使う。
-func buildSnapshot(root string, noIgnore bool) (index.IndexSnapshot, error) {
+func buildSnapshot(root string, opts scanner.Options) (index.IndexSnapshot, error) {
 	if root == "" {
 		root = claude.SkillsRoot
 	}
-	res, err := scanner.Scan(root, scanner.Options{SkillFile: claude.SkillFile, NoIgnore: noIgnore})
+	res, err := scanner.Scan(root, opts)
 	if err != nil {
 		return index.IndexSnapshot{}, err
 	}

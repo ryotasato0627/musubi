@@ -194,17 +194,24 @@ func TestE008_Scan_RootErrors(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			got, err := Scan(tt.root, Options{SkillFile: skillFile, NoIgnore: true})
-			if err != nil {
-				t.Fatalf("Scan: %v", err)
-			}
-			if len(got.Errors) != 1 || got.Errors[0].Path != tt.root || got.Errors[0].Kind != tt.kind {
-				t.Errorf("Errors = %+v, want one %s error at %s", got.Errors, tt.kind, tt.root)
-			}
-			if len(got.SkillDirs) != 0 {
-				t.Errorf("SkillDirs = %q, want empty", got.SkillDirs)
+			for _, noIgnore := range []bool{false, true} {
+				got, err := Scan(tt.root, Options{SkillFile: skillFile, NoIgnore: noIgnore})
+				if err != nil {
+					t.Fatalf("Scan: %v", err)
+				}
+				checkRootError(t, got, tt.root, tt.kind)
 			}
 		})
+	}
+}
+
+func checkRootError(t *testing.T, got Result, root string, kind ErrorKind) {
+	t.Helper()
+	if len(got.Errors) != 1 || got.Errors[0].Path != root || got.Errors[0].Kind != kind {
+		t.Errorf("Errors = %+v, want one %s error at %s", got.Errors, kind, root)
+	}
+	if len(got.SkillDirs) != 0 {
+		t.Errorf("SkillDirs = %q, want empty", got.SkillDirs)
 	}
 }
 
