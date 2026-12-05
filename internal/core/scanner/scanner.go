@@ -36,13 +36,17 @@ type Result struct {
 //   - ルート直下と 2 階層以上の深さにある SkillFile は SKILL として扱わず、Misplaced に記録する
 //   - .gitignore（ネストしたものを含む）と .git/info/exclude で除外されたものは対象にしない
 //   - シンボリックリンクはたどらない
+//   - root が存在しなければ、SKILL 0 件として扱う（ADR-0014）
 //
-// 読み取りに失敗したらエラーを返す。
+// 読み取りに失敗したら、または root がディレクトリでなければエラーを返す。
 func Scan(root string, opts Options) (Result, error) {
 	root = filepath.Clean(root)
 	res := Result{Root: root, SkillDirs: []string{}, Misplaced: []string{}}
 
 	info, err := os.Stat(root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return res, nil
+	}
 	if err != nil {
 		return res, fmt.Errorf("探索ルート %s を読み込めません: %w", root, err)
 	}

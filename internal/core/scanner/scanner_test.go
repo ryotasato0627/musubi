@@ -3,6 +3,7 @@ package scanner
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 )
@@ -137,16 +138,42 @@ func TestF01_Scan_IgnoredSkillFile(t *testing.T) {
 	}
 }
 
+// 探索ルートが存在しなければ、エラーにせず SKILL 0 件として扱う（ADR-0014）。
+func TestF01_Scan_MissingRoot(t *testing.T) {
+	dir := t.TempDir()
+	for name, noIgnore := range map[string]bool{"ignore": false, "no-ignore": true} {
+		t.Run(name, func(t *testing.T) {
+			got, err := Scan(filepath.Join(dir, "nope"), Options{SkillFile: skillFile, NoIgnore: noIgnore})
+			if err != nil {
+				t.Fatalf("Scan: %v", err)
+			}
+			if len(got.SkillDirs) != 0 || len(got.Misplaced) != 0 {
+				t.Errorf("SkillDirs = %q, Misplaced = %q, want both empty", got.SkillDirs, got.Misplaced)
+			}
+			if got.SkillDirs == nil || got.Misplaced == nil {
+				t.Error("SkillDirs and Misplaced must be non-nil empty slices")
+			}
+		})
+	}
+}
+
+// 存在するがディレクトリでない、または読めないルートはエラー。
 func TestF01_Scan_RootErrors(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "file")
 	write(t, file, "")
-	for name, root := range map[string]string{
-		"missing":       filepath.Join(dir, "nope"),
-		"not directory": file,
-	} {
+	roots := map[string]string{"not directory": file}
+	if runtime.GOOS != "windows" && os.Geteuid() != 0 {
+		unreadable := filepath.Join(dir, "unreadable")
+		if err := os.Mkdir(unreadable, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(unreadable, 0o755) })
+		roots["unreadable"] = unreadable
+	}
+	for name, root := range roots {
 		t.Run(name, func(t *testing.T) {
-			if _, err := Scan(root, Options{SkillFile: skillFile}); err == nil {
+			if _, err := Scan(root, Options{SkillFile: skillFile, NoIgnore: true}); err == nil {
 				t.Error("Scan: want error")
 			}
 		})

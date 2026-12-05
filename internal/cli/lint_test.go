@@ -42,7 +42,7 @@ func TestF04_Lint_Command(t *testing.T) {
 			wantW006: []string{"group/secret/SKILL.md", "group/visible/SKILL.md"}, wantSumm: "0 errors, 2 warnings"},
 		{name: "names are not accepted yet", fixture: "scan-standard", extra: []string{"alpha"}, wantCode: ExitUsage, wantStderr: "musubi:"},
 		{name: "unknown flag", fixture: "scan-standard", extra: []string{"--bogus"}, wantCode: ExitUsage, wantStderr: "unknown flag: --bogus"},
-		{name: "missing root is runtime error", fixture: "no-such-fixture", wantCode: ExitFailure, wantStderr: "探索ルート"},
+		{name: "missing root is zero skills", fixture: "no-such-fixture", wantCode: ExitOK, wantSumm: "0 errors, 0 warnings"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -95,6 +95,38 @@ func TestF01_Lint_DefaultRoot(t *testing.T) {
 	}
 	if want := "warn  W006  .claude/skills/SKILL.md"; !strings.Contains(stdout.String(), want) {
 		t.Errorf("stdout = %q, want to contain %q", stdout.String(), want)
+	}
+}
+
+// 既定の探索ルート（.claude/skills）が無くても、SKILL 0 件として終了コード 0（ADR-0014）。
+func TestF01_Lint_DefaultRootMissing(t *testing.T) {
+	t.Chdir(t.TempDir())
+	var stdout, stderr bytes.Buffer
+	if code := Run("dev", []string{"lint"}, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit code = %d, want %d (stderr: %q)", code, ExitOK, stderr.String())
+	}
+	if want := "0 errors, 0 warnings\n"; stdout.String() != want {
+		t.Errorf("stdout = %q, want %q", stdout.String(), want)
+	}
+	if stderr.Len() != 0 {
+		t.Errorf("stderr = %q, want empty", stderr.String())
+	}
+}
+
+// 探索ルートが存在してもディレクトリでなければ、実行時エラー（終了コード 1）。
+func TestF01_Lint_RootNotDirectory(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	file := filepath.Join(dir, "skills")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := Run("dev", []string{"--root", file, "lint"}, &stdout, &stderr); code != ExitFailure {
+		t.Fatalf("exit code = %d, want %d (stderr: %q)", code, ExitFailure, stderr.String())
+	}
+	if want := "探索ルート"; !strings.Contains(stderr.String(), want) {
+		t.Errorf("stderr = %q, want to contain %q", stderr.String(), want)
 	}
 }
 
