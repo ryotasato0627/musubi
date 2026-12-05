@@ -113,8 +113,8 @@ func TestF01_Lint_DefaultRootMissing(t *testing.T) {
 	}
 }
 
-// 探索ルートが存在してもディレクトリでなければ、実行時エラー（終了コード 1）。
-func TestF01_Lint_RootNotDirectory(t *testing.T) {
+// E008: 探索ルートが存在してもディレクトリでなければ、探索エラーの診断を出して終了コード 1（ADR-0014）。
+func TestE008_Lint_RootNotDirectory(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 	file := filepath.Join(dir, "skills")
@@ -125,8 +125,12 @@ func TestF01_Lint_RootNotDirectory(t *testing.T) {
 	if code := Run("dev", []string{"--root", file, "lint"}, &stdout, &stderr); code != ExitFailure {
 		t.Fatalf("exit code = %d, want %d (stderr: %q)", code, ExitFailure, stderr.String())
 	}
-	if want := "探索ルート"; !strings.Contains(stderr.String(), want) {
-		t.Errorf("stderr = %q, want to contain %q", stderr.String(), want)
+	want := "error  E008  " + filepath.ToSlash(file) + "  探索ルートがディレクトリではありません\n1 error, 0 warnings\n"
+	if stdout.String() != want {
+		t.Errorf("stdout = %q, want %q", stdout.String(), want)
+	}
+	if stderr.Len() != 0 {
+		t.Errorf("stderr = %q, want empty", stderr.String())
 	}
 }
 

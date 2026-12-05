@@ -150,33 +150,103 @@ func TestF01_Scan_MissingRoot(t *testing.T) {
 			if len(got.SkillDirs) != 0 || len(got.Misplaced) != 0 {
 				t.Errorf("SkillDirs = %q, Misplaced = %q, want both empty", got.SkillDirs, got.Misplaced)
 			}
-			if got.SkillDirs == nil || got.Misplaced == nil {
-				t.Error("SkillDirs and Misplaced must be non-nil empty slices")
+			if got.SkillDirs == nil || got.Misplaced == nil || got.Errors == nil {
+				t.Error("SkillDirs, Misplaced and Errors must be non-nil empty slices")
 			}
 		})
 	}
 }
 
-// 存在するがディレクトリでない、または読めないルートはエラー。
-func TestF01_Scan_RootErrors(t *testing.T) {
+// canMakeUnreadable は、権限を外して読めないディレクトリやファイルを作れるかを返す。
+// Windows は chmod で読み取りを禁止できず、root は権限を無視して読めるため、どちらもできない。
+func canMakeUnreadable() bool {
+	return runtime.GOOS != "windows" && os.Geteuid() != 0
+}
+
+// makeUnreadable は p の権限を外し、テストの終わりに戻す。
+func makeUnreadable(t *testing.T, p string) {
+	t.Helper()
+	if err := os.Chmod(p, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(p, 0o755) })
+}
+
+// E008: ディレクトリでない、または読めない探索ルートは、エラーにせず探索エラーとして記録する（ADR-0014）。
+func TestE008_Scan_RootErrors(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "file")
 	write(t, file, "")
-	roots := map[string]string{"not directory": file}
-	if runtime.GOOS != "windows" && os.Geteuid() != 0 {
+	tests := map[string]struct {
+		root string
+		kind ErrorKind
+	}{"not directory": {root: file, kind: ErrNotDirectory}}
+	if canMakeUnreadable() {
 		unreadable := filepath.Join(dir, "unreadable")
-		if err := os.Mkdir(unreadable, 0o000); err != nil {
+		if err := os.Mkdir(unreadable, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = os.Chmod(unreadable, 0o755) })
-		roots["unreadable"] = unreadable
+		makeUnreadable(t, unreadable)
+		tests["unreadable"] = struct {
+			root string
+			kind ErrorKind
+		}{root: unreadable, kind: ErrUnreadable}
 	}
-	for name, root := range roots {
+	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			if _, err := Scan(root, Options{SkillFile: skillFile, NoIgnore: true}); err == nil {
-				t.Error("Scan: want error")
+			got, err := Scan(tt.root, Options{SkillFile: skillFile, NoIgnore: true})
+			if err != nil {
+				t.Fatalf("Scan: %v", err)
+			}
+			if len(got.Errors) != 1 || got.Errors[0].Path != tt.root || got.Errors[0].Kind != tt.kind {
+				t.Errorf("Errors = %+v, want one %s error at %s", got.Errors, tt.kind, tt.root)
+			}
+			if len(got.SkillDirs) != 0 {
+				t.Errorf("SkillDirs = %q, want empty", got.SkillDirs)
 			}
 		})
+	}
+}
+
+// E008: 読めないディレクトリと .gitignore は記録し、残りの探索は続ける。
+func TestE008_Scan_UnreadableContinues(t *testing.T) {
+	if !canMakeUnreadable() {
+		t.Skip("権限を外しても読めてしまう環境（Windows または root）では、読めないファイルを作れない")
+	}
+	root := t.TempDir()
+	write(t, filepath.Join(root, "alpha", skillFile), "")
+	write(t, filepath.Join(root, "locked", skillFile), "")
+	write(t, filepath.Join(root, "zeta", skillFile), "")
+	write(t, filepath.Join(root, "zeta", ".gitignore"), "x\n")
+	makeUnreadable(t, filepath.Join(root, "locked"))
+	makeUnreadable(t, filepath.Join(root, "zeta", ".gitignore"))
+
+	got, err := Scan(root, Options{SkillFile: skillFile})
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	if want := []string{"alpha", "zeta"}; !slices.Equal(got.SkillDirs, want) {
+		t.Errorf("SkillDirs = %q, want %q", got.SkillDirs, want)
+	}
+	want := []string{filepath.Join(root, "locked"), filepath.Join(root, "zeta", ".gitignore")}
+	var paths []string
+	for _, e := range got.Errors {
+		if e.Kind != ErrUnreadable || e.Err == nil {
+			t.Errorf("unexpected error: %+v", e)
+		}
+		paths = append(paths, e.Path)
+	}
+	if !slices.Equal(paths, want) {
+		t.Errorf("Errors = %q, want %q", paths, want)
+	}
+
+	// --no-ignore では .gitignore を読まない。
+	got, err = Scan(root, Options{SkillFile: skillFile, NoIgnore: true})
+	if err != nil {
+		t.Fatalf("Scan --no-ignore: %v", err)
+	}
+	if len(got.Errors) != 1 || got.Errors[0].Path != filepath.Join(root, "locked") {
+		t.Errorf("Errors (no-ignore) = %+v, want only locked", got.Errors)
 	}
 }
 

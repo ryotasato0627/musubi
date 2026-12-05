@@ -19,6 +19,27 @@ type Options struct {
 	NoIgnore bool
 }
 
+// ErrorKind は探索エラーの種類。
+type ErrorKind string
+
+// 探索エラーの種類（E008 の元になる事実）。
+const (
+	// ErrUnreadable は読み取りに失敗したこと（権限が無いなど）を表す。
+	ErrUnreadable ErrorKind = "unreadable"
+	// ErrBrokenLink はリンク先が存在しないシンボリックリンクを表す。
+	ErrBrokenLink ErrorKind = "broken-link"
+	// ErrNotDirectory は探索ルートがディレクトリでないことを表す。
+	ErrNotDirectory ErrorKind = "not-directory"
+)
+
+// ScanError は探索中に起きたエラー 1 件。探索は続行し、診断にはしない（Rules 層が E008 に変換する）。
+type ScanError struct {
+	// Path は対象のパス。探索ルート配下なら探索ルートを含むパス（filepath 形式）。
+	Path string
+	Kind ErrorKind
+	Err  error
+}
+
 // Result は走査で見つけた事実。診断にはしない（Rules 層が変換する）。
 type Result struct {
 	// Root は探索ルート（filepath.Clean 済み）。
@@ -28,6 +49,8 @@ type Result struct {
 	// Misplaced は標準配置外の SKILL ファイル（ルート直下、または 2 階層以上の深さ）。
 	// ルートからの相対パス（/ 区切り）の昇順。
 	Misplaced []string
+	// Errors は探索エラー。Path の昇順。
+	Errors []ScanError
 }
 
 // Scan は root の直下から SKILL を列挙する（design.md 2 章）。
@@ -38,35 +61,37 @@ type Result struct {
 //   - シンボリックリンクはたどらない
 //   - root が存在しなければ、SKILL 0 件として扱う（ADR-0014）
 //
-// 読み取りに失敗したら、または root がディレクトリでなければエラーを返す。
+// 読み取りの失敗（root 自身を含む）と root がディレクトリでないことは Errors に記録し、探索は続行する。
+// 絶対パスを得られないなど、探索を始められないときだけエラーを返す。
 func Scan(root string, opts Options) (Result, error) {
 	root = filepath.Clean(root)
-	res := Result{Root: root, SkillDirs: []string{}, Misplaced: []string{}}
+	res := Result{Root: root, SkillDirs: []string{}, Misplaced: []string{}, Errors: []ScanError{}}
 
 	info, err := os.Stat(root)
 	if errors.Is(err, fs.ErrNotExist) {
 		return res, nil
 	}
 	if err != nil {
-		return res, fmt.Errorf("探索ルート %s を読み込めません: %w", root, err)
+		res.Errors = append(res.Errors, ScanError{Path: root, Kind: ErrUnreadable, Err: err})
+		return res, nil
 	}
 	if !info.IsDir() {
-		return res, fmt.Errorf("探索ルート %s はディレクトリではありません", root)
+		res.Errors = append(res.Errors, ScanError{Path: root, Kind: ErrNotDirectory})
+		return res, nil
 	}
 
 	w := walker{opts: opts, res: &res}
 	if !opts.NoIgnore {
-		ig, err := newIgnorer(root)
+		ig, err := newIgnorer(root, w.report)
 		if err != nil {
 			return res, err
 		}
 		w.ig = ig
 	}
-	if err := w.walk(root, "", w.ig); err != nil {
-		return res, err
-	}
+	w.walk(root, "", w.ig)
 	slices.Sort(res.SkillDirs)
 	slices.Sort(res.Misplaced)
+	slices.SortFunc(res.Errors, func(a, b ScanError) int { return strings.Compare(a.Path, b.Path) })
 	return res, nil
 }
 
@@ -76,17 +101,21 @@ type walker struct {
 	ig   *ignorer // NoIgnore のときは nil
 }
 
+// report は読み取りの失敗を記録する。
+func (w *walker) report(p string, err error) {
+	w.res.Errors = append(w.res.Errors, ScanError{Path: p, Kind: ErrUnreadable, Err: err})
+}
+
 // walk は dir（ルートからの相対パス rel）を走査する。ig は dir の親までの除外規則。
-func (w *walker) walk(dir, rel string, ig *ignorer) error {
-	if ig != nil {
-		var err error
-		if ig, err = ig.enter(dir); err != nil {
-			return err
-		}
-	}
+// 読み取りに失敗したら記録して、その部分だけ飛ばす。
+func (w *walker) walk(dir, rel string, ig *ignorer) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return fmt.Errorf("%s を読み込めません: %w", dir, err)
+		w.report(dir, err)
+		return
+	}
+	if ig != nil {
+		ig = ig.enter(dir, w.report)
 	}
 	depth := 0
 	if rel != "" {
@@ -103,7 +132,7 @@ func (w *walker) walk(dir, rel string, ig *ignorer) error {
 	if hasSkillFile {
 		if depth == 1 {
 			w.res.SkillDirs = append(w.res.SkillDirs, rel)
-			return nil // SKILL の中ではさらに SKILL を探さない
+			return // SKILL の中ではさらに SKILL を探さない
 		}
 		w.res.Misplaced = append(w.res.Misplaced, path.Join(rel, w.opts.SkillFile))
 	}
@@ -117,11 +146,8 @@ func (w *walker) walk(dir, rel string, ig *ignorer) error {
 		if ig.ignored(sub, true) {
 			continue
 		}
-		if err := w.walk(sub, path.Join(rel, e.Name()), ig); err != nil {
-			return err
-		}
+		w.walk(sub, path.Join(rel, e.Name()), ig)
 	}
-	return nil
 }
 
 // errNotFound はリポジトリのルート（.git を持つディレクトリ）が見つからないことを表す。

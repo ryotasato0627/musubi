@@ -21,7 +21,8 @@ type ignorer struct {
 
 // newIgnorer は探索ルート root の親までの除外規則を読み込む。root 自身の .gitignore は enter で読む。
 // 優先度の低いものから順に、.git/info/exclude、リポジトリのルートから root の親までの .gitignore を並べる。
-func newIgnorer(root string) (*ignorer, error) {
+// 読めない規則のファイルは report に渡して飛ばす。
+func newIgnorer(root string, report func(string, error)) (*ignorer, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return nil, fmt.Errorf("探索ルート %s の絶対パスを得られません: %w", root, err)
@@ -35,11 +36,7 @@ func newIgnorer(root string) (*ignorer, error) {
 
 	ig := &ignorer{base: base}
 	if info, err := os.Stat(filepath.Join(base, ".git")); err == nil && info.IsDir() {
-		ps, err := readPatterns(filepath.Join(base, ".git", "info", "exclude"), nil)
-		if err != nil {
-			return nil, err
-		}
-		ig.patterns = append(ig.patterns, ps...)
+		ig.patterns = append(ig.patterns, readPatterns(filepath.Join(base, ".git", "info", "exclude"), nil, report)...)
 	}
 
 	rel, err := filepath.Rel(base, abs)
@@ -49,29 +46,24 @@ func newIgnorer(root string) (*ignorer, error) {
 	comps := splitPath(rel)
 	for i := range comps {
 		dir := filepath.Join(append([]string{base}, comps[:i]...)...)
-		ps, err := readPatterns(filepath.Join(dir, ".gitignore"), comps[:i])
-		if err != nil {
-			return nil, err
-		}
-		ig.patterns = append(ig.patterns, ps...)
+		ig.patterns = append(ig.patterns, readPatterns(filepath.Join(dir, ".gitignore"), comps[:i], report)...)
 	}
 	return ig, nil
 }
 
 // enter は dir の .gitignore を加えた除外規則を返す。ig 自身は変えない。
-func (ig *ignorer) enter(dir string) (*ignorer, error) {
+// .gitignore を読めなければ report に渡し、ig をそのまま返す。
+func (ig *ignorer) enter(dir string, report func(string, error)) *ignorer {
 	comps, err := ig.components(dir)
 	if err != nil {
-		return nil, err
+		report(dir, err)
+		return ig
 	}
-	ps, err := readPatterns(filepath.Join(dir, ".gitignore"), comps)
-	if err != nil {
-		return nil, err
-	}
+	ps := readPatterns(filepath.Join(dir, ".gitignore"), comps, report)
 	if len(ps) == 0 {
-		return ig, nil
+		return ig
 	}
-	return &ignorer{base: ig.base, patterns: append(slices.Clip(ig.patterns), ps...)}, nil
+	return &ignorer{base: ig.base, patterns: append(slices.Clip(ig.patterns), ps...)}
 }
 
 // ignored は p が除外対象かを返す。ig が nil（--no-ignore）なら常に false。
@@ -100,14 +92,15 @@ func (ig *ignorer) components(p string) ([]string, error) {
 }
 
 // readPatterns は除外規則のファイルを読む。ファイルが無ければ空を返す。
+// 読めなければ report に渡して空を返す。
 // domain はファイルを置いたディレクトリ（リポジトリのルートからの相対パスの要素）。
-func readPatterns(file string, domain []string) ([]gitignore.Pattern, error) {
+func readPatterns(file string, domain []string, report func(string, error)) []gitignore.Pattern {
 	data, err := os.ReadFile(file)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil
+		if !errors.Is(err, fs.ErrNotExist) {
+			report(file, err)
 		}
-		return nil, fmt.Errorf("%s を読み込めません: %w", file, err)
+		return nil
 	}
 	var ps []gitignore.Pattern
 	for line := range strings.SplitSeq(string(data), "\n") {
@@ -117,7 +110,7 @@ func readPatterns(file string, domain []string) ([]gitignore.Pattern, error) {
 		}
 		ps = append(ps, gitignore.ParsePattern(line, domain))
 	}
-	return ps, nil
+	return ps
 }
 
 func splitPath(rel string) []string {
