@@ -1,9 +1,14 @@
 package index
 
 import (
+	"errors"
+	"os"
 	"path"
 	"path/filepath"
+	"slices"
+	"strings"
 
+	"github.com/ryotasato0627/musubi/internal/core/parser"
 	"github.com/ryotasato0627/musubi/internal/core/scanner"
 )
 
@@ -22,6 +27,20 @@ type Index struct {
 	Links []Link
 	// Duplicates は同じ実体のため Skills から除いたもの。Path の昇順。
 	Duplicates []Duplicate
+	// Frontmatters は各 SKILL の frontmatter（E001・E002・E005・E006 の元）。SkillID の昇順。
+	// SKILL ファイルを読めなかった SKILL は含まない（ScanErrors に入る）。
+	Frontmatters []Frontmatter
+}
+
+// Frontmatter は SKILL 1 つの frontmatter の事実。
+type Frontmatter struct {
+	SkillID string
+	// File は SKILL ファイルのパス（探索ルートを含む、/ 区切り）。
+	File string
+	// Fields は読み取った値。Err があれば空。
+	Fields parser.Frontmatter
+	// Err は frontmatter を読めなかった理由（E001 の元）。読めたら nil。
+	Err *parser.Error
 }
 
 // Link はルート直下の SKILL へのシンボリックリンク 1 つの事実。
@@ -47,20 +66,39 @@ type ScanError struct {
 	Err error
 }
 
-// Build は走査の結果から Index を作る。
+// Build は走査の結果から Index を作る。各 SKILL の SKILL ファイルを読み、frontmatter を解析する。
+// 読み取りに失敗した SKILL ファイルは ScanErrors に記録し、構築は続ける。
 func Build(scan scanner.Result) *Index {
 	root := filepath.ToSlash(scan.Root)
 	idx := &Index{
-		Root:       root,
-		Skills:     make([]Skill, 0, len(scan.SkillDirs)),
-		Misplaced:  make([]string, 0, len(scan.Misplaced)),
-		ScanErrors: make([]ScanError, 0, len(scan.Errors)),
-		Links:      make([]Link, 0, len(scan.Links)),
-		Duplicates: make([]Duplicate, 0, len(scan.Duplicates)),
+		Root:         root,
+		Skills:       make([]Skill, 0, len(scan.SkillDirs)),
+		Misplaced:    make([]string, 0, len(scan.Misplaced)),
+		ScanErrors:   make([]ScanError, 0, len(scan.Errors)),
+		Links:        make([]Link, 0, len(scan.Links)),
+		Duplicates:   make([]Duplicate, 0, len(scan.Duplicates)),
+		Frontmatters: make([]Frontmatter, 0, len(scan.SkillDirs)),
 	}
 	for _, dir := range scan.SkillDirs {
 		id := path.Join(root, dir)
-		idx.Skills = append(idx.Skills, Skill{ID: id, Name: path.Base(dir), Dir: id, Root: root})
+		skill := Skill{ID: id, Name: path.Base(dir), Dir: id, Root: root}
+		file := filepath.Join(scan.Root, filepath.FromSlash(dir), scan.SkillFile)
+		src, err := os.ReadFile(file)
+		if err != nil {
+			idx.ScanErrors = append(idx.ScanErrors, ScanError{File: filepath.ToSlash(file), Kind: scanner.ErrUnreadable, Err: err})
+			idx.Skills = append(idx.Skills, skill)
+			continue
+		}
+		fm := Frontmatter{SkillID: id, File: path.Join(id, scan.SkillFile)}
+		fm.Fields, err = parser.ParseFrontmatter(src)
+		if err != nil && !errors.As(err, &fm.Err) {
+			fm.Err = &parser.Error{Kind: parser.ErrSyntax, Message: err.Error()}
+		}
+		if n := fm.Fields.Name; n != nil && n.Kind == parser.KindString && n.Text != "" {
+			skill.Name = n.Text
+		}
+		idx.Skills = append(idx.Skills, skill)
+		idx.Frontmatters = append(idx.Frontmatters, fm)
 	}
 	for _, f := range scan.Misplaced {
 		idx.Misplaced = append(idx.Misplaced, path.Join(root, f))
@@ -68,6 +106,7 @@ func Build(scan scanner.Result) *Index {
 	for _, e := range scan.Errors {
 		idx.ScanErrors = append(idx.ScanErrors, ScanError{File: filepath.ToSlash(e.Path), Kind: e.Kind, Err: e.Err})
 	}
+	slices.SortFunc(idx.ScanErrors, func(a, b ScanError) int { return strings.Compare(a.File, b.File) })
 	for _, l := range scan.Links {
 		idx.Links = append(idx.Links, Link{Path: path.Join(root, l.Rel), Target: filepath.ToSlash(l.Target), OutsideRepo: l.OutsideRepo, Allowed: l.Allowed})
 	}

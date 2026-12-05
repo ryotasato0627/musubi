@@ -490,4 +490,11 @@ your-repo/
 | `allowed_targets` の書き方 | 相対パスはリポジトリのルートから解決し、そのパスと配下を許可する。glob と `~` は展開しない（[ADR-0015](../adr/0015-allowed-targets-paths.md)） |
 | リポジトリの範囲 | `.git` を持つ最も近い祖先。無ければ探索ルート（[ADR-0016](../adr/0016-repository-root.md)） |
 | 二重検出の表示 | 除いたものは `--verbose` のとき stderr に 1 行ずつ出す。実装は後続の PR（[ADR-0017](../adr/0017-verbose-duplicates.md)） |
+| 文字列でない name・description | name は E002、description は E006 で出す（[ADR-0019](../adr/0019-non-string-name-description.md)） |
+| frontmatter の構造の誤り | キーの重複とマップでないものは E001。空の frontmatter はキーの無いマップとして E002・E006（[ADR-0020](../adr/0020-frontmatter-structure-errors.md)） |
+| frontmatter の診断の位置 | 無ければファイル全体（行・列 0）。閉じていない・キーが無ければ 1 行 1 列。値が null ならキーの位置（[ADR-0021](../adr/0021-frontmatter-diagnostic-location.md)） |
+| E005 の件数 | 同じ name のまとまりごとに 1 件。主位置は ID 最小の SKILL、他は関連位置（[ADR-0022](../adr/0022-e005-per-group.md)） |
+| 空白だけの description | 空とみなして E006（[ADR-0023](../adr/0023-blank-description.md)） |
+| E001 のメッセージ | YAML ライブラリの説明を英語のまま括弧で付ける（[ADR-0024](../adr/0024-e001-yaml-error-message.md)） |
+| E002 の件数 | SKILL ごとに、決まった順で最初に見つかった違反 1 件だけ（[ADR-0025](../adr/0025-e002-first-violation.md)） |
 | 二重検出で全部がリンクのとき | 探索ルートからの相対パスの昇順で最初のものを残す（[ADR-0018](../adr/0018-duplicate-all-links.md)） |

@@ -2,21 +2,44 @@ package index
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 
+	"github.com/ryotasato0627/musubi/internal/core/parser"
 	"github.com/ryotasato0627/musubi/internal/core/scanner"
 )
 
 var errBoom = errors.New("boom")
 
+// writeSkills は root/<dir>/SKILL.md を内容 files[dir] で作る。
+func writeSkills(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for dir, src := range files {
+		d := filepath.Join(root, filepath.FromSlash(dir))
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d, "SKILL.md"), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestF01_Build(t *testing.T) {
+	root := t.TempDir()
+	writeSkills(t, root, map[string]string{
+		"alpha": "---\nname: alpha\ndescription: a\n---\n",
+		"beta":  "---\nname: beta\ndescription: b\n---\n",
+	})
+	r := filepath.ToSlash(root)
 	scan := scanner.Result{
-		Root:      filepath.Join("repo", ".claude", "skills"),
+		Root:      root,
+		SkillFile: "SKILL.md",
 		SkillDirs: []string{"alpha", "beta"},
 		Misplaced: []string{"SKILL.md", "group/x/SKILL.md"},
-		Errors:    []scanner.ScanError{{Path: filepath.Join("repo", ".claude", "skills", "locked"), Kind: scanner.ErrUnreadable, Err: errBoom}},
+		Errors:    []scanner.ScanError{{Path: filepath.Join(root, "locked"), Kind: scanner.ErrUnreadable, Err: errBoom}},
 		Links: []scanner.Link{
 			{Rel: "beta", Target: filepath.Join(string(filepath.Separator)+"shared", "beta"), OutsideRepo: true, Allowed: true},
 			{Rel: "gamma", Target: filepath.Join(string(filepath.Separator)+"repo", "alpha")},
@@ -24,21 +47,70 @@ func TestF01_Build(t *testing.T) {
 		Duplicates: []scanner.Duplicate{{Rel: "gamma", Of: "alpha"}},
 	}
 	got := Build(scan)
+	str := func(text string, line, col int) *parser.Value {
+		return &parser.Value{Kind: parser.KindString, Text: text, Pos: parser.Pos{Line: line, Column: col}}
+	}
 	want := &Index{
-		Root: "repo/.claude/skills",
+		Root: r,
 		Skills: []Skill{
-			{ID: "repo/.claude/skills/alpha", Name: "alpha", Dir: "repo/.claude/skills/alpha", Root: "repo/.claude/skills"},
-			{ID: "repo/.claude/skills/beta", Name: "beta", Dir: "repo/.claude/skills/beta", Root: "repo/.claude/skills"},
+			{ID: r + "/alpha", Name: "alpha", Dir: r + "/alpha", Root: r},
+			{ID: r + "/beta", Name: "beta", Dir: r + "/beta", Root: r},
 		},
-		Misplaced:  []string{"repo/.claude/skills/SKILL.md", "repo/.claude/skills/group/x/SKILL.md"},
-		ScanErrors: []ScanError{{File: "repo/.claude/skills/locked", Kind: scanner.ErrUnreadable, Err: errBoom}},
+		Misplaced:  []string{r + "/SKILL.md", r + "/group/x/SKILL.md"},
+		ScanErrors: []ScanError{{File: r + "/locked", Kind: scanner.ErrUnreadable, Err: errBoom}},
 		Links: []Link{
-			{Path: "repo/.claude/skills/beta", Target: "/shared/beta", OutsideRepo: true, Allowed: true},
-			{Path: "repo/.claude/skills/gamma", Target: "/repo/alpha"},
+			{Path: r + "/beta", Target: "/shared/beta", OutsideRepo: true, Allowed: true},
+			{Path: r + "/gamma", Target: "/repo/alpha"},
 		},
-		Duplicates: []Duplicate{{Path: "repo/.claude/skills/gamma", Of: "repo/.claude/skills/alpha"}},
+		Duplicates: []Duplicate{{Path: r + "/gamma", Of: r + "/alpha"}},
+		Frontmatters: []Frontmatter{
+			{SkillID: r + "/alpha", File: r + "/alpha/SKILL.md", Fields: parser.Frontmatter{Name: str("alpha", 2, 7), Description: str("a", 3, 14)}},
+			{SkillID: r + "/beta", File: r + "/beta/SKILL.md", Fields: parser.Frontmatter{Name: str("beta", 2, 7), Description: str("b", 3, 14)}},
+		},
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("Build = %+v, want %+v", got, want)
+		t.Errorf("Build =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// F-06: Name は frontmatter の name。文字列で得られなければディレクトリ名のまま。
+// frontmatter を読めない SKILL は Err を持ち、SKILL ファイルを読めない SKILL は ScanErrors に入る。
+func TestF06_Build_Frontmatter(t *testing.T) {
+	root := t.TempDir()
+	writeSkills(t, root, map[string]string{
+		"renamed":  "---\nname: other\ndescription: d\n---\n",
+		"no-name":  "---\ndescription: d\n---\n",
+		"num-name": "---\nname: 1\n---\n",
+		"broken":   "# no frontmatter\n",
+	})
+	scan := scanner.Result{Root: root, SkillFile: "SKILL.md", SkillDirs: []string{"broken", "missing-file", "no-name", "num-name", "renamed"}}
+	idx := Build(scan)
+	r := filepath.ToSlash(root)
+
+	names := map[string]string{}
+	for _, s := range idx.Skills {
+		names[s.ID] = s.Name
+	}
+	wantNames := map[string]string{
+		r + "/broken": "broken", r + "/missing-file": "missing-file", r + "/no-name": "no-name",
+		r + "/num-name": "num-name", r + "/renamed": "other",
+	}
+	if !reflect.DeepEqual(names, wantNames) {
+		t.Errorf("names = %v, want %v", names, wantNames)
+	}
+
+	var ids []string
+	for _, fm := range idx.Frontmatters {
+		ids = append(ids, fm.SkillID)
+		if (fm.SkillID == r+"/broken") != (fm.Err != nil) {
+			t.Errorf("%s: Err = %v", fm.SkillID, fm.Err)
+		}
+	}
+	wantIDs := []string{r + "/broken", r + "/no-name", r + "/num-name", r + "/renamed"}
+	if !reflect.DeepEqual(ids, wantIDs) {
+		t.Errorf("frontmatter skills = %q, want %q", ids, wantIDs)
+	}
+	if len(idx.ScanErrors) != 1 || idx.ScanErrors[0].File != r+"/missing-file/SKILL.md" || idx.ScanErrors[0].Kind != scanner.ErrUnreadable {
+		t.Errorf("ScanErrors = %+v, want one unreadable error for missing-file/SKILL.md", idx.ScanErrors)
 	}
 }

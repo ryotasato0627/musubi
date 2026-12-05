@@ -4,10 +4,10 @@ package index
 const SchemaVersion = 1
 
 // Skill は 1 つの SKILL（design.md 8 章）。ID が内部の識別子で、Name は表示と依存宣言に使う。
-// frontmatter・行数・ファイル一覧は、それを解析する段階で追加する。
+// 行数・ファイル一覧などは、それを解析する段階で追加する。
 type Skill struct {
 	ID   string `json:"id"`   // 探索ルートを含む相対パス（/ 区切り）。例 ".claude/skills/api-review"
-	Name string `json:"name"` // frontmatter を解析するまでは、ディレクトリ名
+	Name string `json:"name"` // frontmatter の name。文字列で得られなければディレクトリ名
 	Dir  string `json:"dir"`  // SKILL のディレクトリ（/ 区切り）
 	Root string `json:"root"` // 探索ルート（/ 区切り）
 }
