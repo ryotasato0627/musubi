@@ -1,9 +1,9 @@
 # ADR-0026: claude-code プロファイルの許可キーの一覧を requirements.md に表で載せ、正とする
 
-- 状態: 提案
-- 日付: 2026-12-05
-- 決定者: 提案: Claude
-- 関連: W003、docs/plans/v0.1.md の PR-18、design.md 7 章（`[frontmatter].profile`・`extra_keys`）
+- 状態: 承認
+- 日付: 2026-12-06
+- 決定者: ryotasato0627（PR #15 のコメント、D1: 案 A）
+- 関連: W003、docs/plans/v0.1.md の PR-18、PR #15（https://github.com/ryotasato0627/musubi/pull/15#issuecomment-7449182865）、design.md 7 章（`[frontmatter].profile`・`extra_keys`）
 
 ## 背景
 
@@ -38,7 +38,9 @@ PR-18 の実装では、`internal/adapters/claude/frontmatter.go` に次の 20 �
 
 ## 決定
 
-（提案）案 A を推奨する。W003 の基準を docs に置けば、レビューで公式ドキュメントと照合できるため。承認するときは、拡張キー 14 個を公式ドキュメントと照合し、確認日を表に書く。
+案 A を採る。W003 の基準を docs に置けば、レビューで公式ドキュメントと照合できるため。
+
+承認にあわせて、Claude Code の Skills ドキュメント（https://code.claude.com/docs/en/skills の Frontmatter reference、2026-12-06 確認）と照合した。ドキュメントにある frontmatter キーは 20 個で、背景の 20 キーと過不足なく一致した（綴りも一致。`when_to_use` だけがアンダースコア）。同じページには、Claude Code 以外（claude.ai へのアップロード、Skills API）が受け付けるのは `name` `description` `license` `compatibility` `metadata` `allowed-tools` の 6 キーだけと書かれており、これを Agent Skills 仕様の 6 キーとして扱う。
 
 ## 影響
 
