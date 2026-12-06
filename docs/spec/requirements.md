@@ -44,6 +44,33 @@ SKILL は `SKILL.md` を持つディレクトリで、任意で `scripts/` `refe
 
 本文に関する推奨：`SKILL.md` は 500 行以内、参照ファイルは SKILL ルートからの相対パスで、参照の連鎖は 1 段まで。Claude Code はこれに独自の frontmatter キーを追加している。
 
+claude-code プロファイル（既定）で許可する最上位の frontmatter キーは次の 20 個で、この表を W003 の許可リストとする（[ADR-0026](../adr/0026-claude-code-profile-keys.md)）。Agent Skills 仕様の 6 キーは上の表と同じ。Claude Code のキーは、Claude Code の Skills ドキュメント（https://code.claude.com/docs/en/skills の Frontmatter reference）で 2026-12-06 に確認した。Agent Skills 仕様の出典は agentskills.io。表に無いキーは W003 になる。`metadata` の中のキーは対象外。
+
+| キー | 出典 |
+| --- | --- |
+| `name` | Agent Skills 仕様 |
+| `description` | Agent Skills 仕様 |
+| `license` | Agent Skills 仕様 |
+| `compatibility` | Agent Skills 仕様 |
+| `metadata` | Agent Skills 仕様 |
+| `allowed-tools` | Agent Skills 仕様 |
+| `when_to_use` | Claude Code |
+| `argument-hint` | Claude Code |
+| `arguments` | Claude Code |
+| `disable-model-invocation` | Claude Code |
+| `user-invocable` | Claude Code |
+| `disallowed-tools` | Claude Code |
+| `model` | Claude Code |
+| `effort` | Claude Code |
+| `context` | Claude Code |
+| `agent` | Claude Code |
+| `background` | Claude Code |
+| `hooks` | Claude Code |
+| `paths` | Claude Code |
+| `shell` | Claude Code |
+
+キーの大文字小文字は区別する（`when_to_use` だけがアンダースコア区切り）。Claude Code のドキュメントでキーが増減したら、この表と実装の一覧を同じ変更で更新する。
+
 **重要な前提：仕様には依存関係を表すフィールドが無い。** Claude Code も SKILL 間の依存を解決しない。したがって依存関係は musubi が独自に定義する「人間と CI のための宣言」であり、仕様準拠を壊さない形（`metadata` の利用）で載せる。
 
 ## 4. スコープ

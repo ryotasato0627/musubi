@@ -36,3 +36,6 @@ musubi の設計判断を 1 件ずつ記録する。何を決めたかに加え�
 | [0023](0023-blank-description.md) | 空白だけの description は空とみなして E006 にする | 承認 | 2026-12-05 |
 | [0024](0024-e001-yaml-error-message.md) | E001 のメッセージには YAML ライブラリの説明を英語のまま含める | 承認 | 2026-12-05 |
 | [0025](0025-e002-first-violation.md) | E002 は SKILL ごとに最初に見つかった違反を 1 件だけ出す | 承認 | 2026-12-05 |
+| [0026](0026-claude-code-profile-keys.md) | claude-code プロファイルの許可キーの一覧を requirements.md に表で載せ、正とする | 承認 | 2026-12-06 |
+| [0027](0027-extra-keys-in-v01.md) | `[frontmatter].extra_keys` は v0.1 で W003 に反映する | 承認 | 2026-12-06 |
+| [0028](0028-profile-fixed-claude-code-in-v01.md) | v0.1 では `[frontmatter].profile` の値によらず claude-code の許可キーで検証する | 承認 | 2026-12-06 |
