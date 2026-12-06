@@ -68,7 +68,8 @@ schemas/index.schema.json     # JSON 出力の契約（存在する場合）
 * 検証ルールの追加・変更 → requirements.md 7 章
 * コマンド・オプションの追加・変更 → design.md 5.1
 * データモデルの変更 → `schemas/index.schema.json` と design.md 8 章
-* 決定済み事項（design.md 12 章・承認済みの ADR）に反する変更、または新しい設計判断 → ADR（`docs/adr/`）が含まれているか。`承認` の ADR が書き換えられていないか
+* 決定済み事項（design.md 12 章・承認済みの ADR）に反する変更、または新しい設計判断 → `adr-writer` Skill の「記録先を決める」で ADR に当たるものについて、ADR（`docs/adr/`）が含まれているか。`承認` の ADR が書き換えられていないか
+* 差分で追加した ADR（`docs/adr/`）→ 記録先が ADR に当たるか（「記録先を決める」の 3 つの条件）。検証ルールの定義の細部は requirements.md、実現方法の細部は design.md の本文、版や PR に限った決定（「v0.1 では」「後続の PR で」）は計画に書くべきもので、ADR になっていれば `[Non-blocking]` で記録先を指摘する
 
 ### 5. Avoid False Positives
 
