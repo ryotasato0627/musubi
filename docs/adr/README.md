@@ -39,3 +39,4 @@ musubi の設計判断を 1 件ずつ記録する。何を決めたかに加え�
 | [0026](0026-claude-code-profile-keys.md) | claude-code プロファイルの許可キーの一覧を requirements.md に表で載せ、正とする | 承認 | 2026-12-06 |
 | [0027](0027-extra-keys-in-v01.md) | `[frontmatter].extra_keys` は v0.1 で W003 に反映する | 承認 | 2026-12-06 |
 | [0028](0028-profile-fixed-claude-code-in-v01.md) | v0.1 では `[frontmatter].profile` の値によらず claude-code の許可キーで検証する | 承認 | 2026-12-06 |
+| [0029](0029-record-destination-by-content.md) | 判断の記録先は中身で振り分け、ADR は版をまたぐ設計判断に限る | 提案 | 2026-12-06 |
