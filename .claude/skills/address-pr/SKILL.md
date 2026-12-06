@@ -18,7 +18,7 @@ metadata:
 
 - フェーズ 0〜2 は同じ
 - フェーズ 3 の方針提示と承認待ちを省き、`dev-cycle` の工程 7 の表(人間が案を選んだ design は反映、判断が読み取れない design は選択肢を返信して未解決のまま残す)に従う
-- 人間の設計判断は、実装の前に「設計判断の記録(ADR)」に従って ADR に記録する(`dev-cycle` の工程 7-3)
+- 人間の判断は、実装の前に「判断の記録」に従って記録する(記録先は `adr-writer` Skill の「記録先を決める」。`dev-cycle` の工程 7-3)
 - question への回答は承認を待たずに返信する
 - 修正は開発 Agent(`go-dev` / `web-dev`)の修正モードで行い、確認は新しく起動した `reviewer` の再レビューモードで行う(`dev-cycle` の「reviewer の起動ルール」)。フェーズ 4・5 はそれで代える
 - フェーズ 6 は同じ(未達の受け入れ条件に対応するスレッドは resolve しない)
@@ -31,7 +31,7 @@ CLAUDE.md                                # 存在する場合
 docs/spec/requirements.md                     # 要件 ID・検証ルール
 docs/spec/design.md                           # 設計、決定済み事項の索引(12 章)
 docs/adr/                                # 設計判断の詳細(承認済み・提案中の ADR)
-.claude/skills/adr-writer/SKILL.md       # 設計判断の記録方法
+.claude/skills/adr-writer/SKILL.md       # 判断の記録先の振り分けと ADR の書き方
 .claude/skills/commit-strategy/SKILL.md
 .claude/skills/pr-review/SKILL.md        # レビューコメントの優先度(Blocking / Non-blocking / Question)
 .claude/rules/                           # 修正対象のファイルに対応するルール
@@ -84,25 +84,25 @@ docs/adr/                                # 設計判断の詳細(承認済み・
 - コメントの先頭の `[Blocking]` / `[Non-blocking]` / `[Question]`(`pr-review` Skill)は優先度であって分類ではない。`[Question]` は原則 question、それ以外は内容で fix / design を判断する。
 - 指摘が要件や設計と矛盾する場合は、指摘に従わず design として矛盾を提示する。
 
-## 設計判断の記録(ADR)
+## 判断の記録
 
-人間がレビューで設計判断を下したら、実装の前に `adr-writer` Skill で ADR に記録する。記録はメインのセッションが Skill ツールで行う(サブエージェントには任せない)。
+人間がレビューで判断を下したら、実装の前に記録する。記録はメインのセッションが行う(サブエージェントには任せない)。
 
-**ADR を書く対象**(1 件の判断につき ADR 1 件)
+**記録先は `adr-writer` Skill の「記録先を決める」に従う。** ここで ADR を書く対象を独自に決めない。design に分類したことや、「人間に判断してほしい点」(`D1`…)への回答であることだけでは ADR にしない。
 
-- design に分類され、人間が案を選んだ指摘
-- 「人間に判断してほしい点」(`D1`…)への回答
-- `提案` の ADR への回答(採用・却下・別案)
-- 決定済み事項(design.md 12 章・承認済みの ADR)を変える指摘(fix に見えても対象)
+- 記録先が ADR(外部への約束・レイヤー構成・依存ライブラリ・開発の進め方・決定済み事項の変更など): `adr-writer` Skill で ADR を書く。1 件の判断につき ADR 1 件。`提案` の ADR への回答(採用・却下・別案)も同じ
+- 記録先が requirements.md / design.md: 該当箇所の本文に決定と不採用の案を短く書く(実装と同じ変更に含めてよい)
+- 記録先が計画: 計画を「要見直し」にし、「見直しの記録」に書く
+- 決定済み事項(design.md 12 章・承認済みの ADR)を変える指摘は、fix に見えても ADR にする
 
-状態の決め方と記録の手順は `adr-writer` Skill の「人間の判断と ADR の状態」「手順」に従う。ADR は `docs: ADR-NNNN <タイトル>` として実装とは別にコミットし、判断に対応するスレッド・コメントへの返信に ADR へのリンクを入れる(フェーズ 6)。
+状態の決め方と記録の手順は `adr-writer` Skill の「人間の判断と ADR の状態」「手順」に従う。ADR は `docs: ADR-NNNN <タイトル>` として実装とは別にコミットし、判断に対応するスレッド・コメントへの返信に記録先(ADR へのリンクや requirements.md の該当箇所)を入れる(フェーズ 6)。
 
 ## フェーズ 3: 方針提示 ★必ず停止
 
 `templates/plan.md` の形式で出力し、ユーザーの承認を待つ。
 
 - fix: 変更内容を 1 行で
-- design: 選択肢を 2〜3 個、トレードオフ、推奨とその理由。**コードは書かない**。ユーザーが選んだら「設計判断の記録(ADR)」に従って ADR を書いてから実装する
+- design: 選択肢を 2〜3 個、トレードオフ、推奨とその理由、記録先の推奨(ADR / requirements / design / 計画)。**コードは書かない**。ユーザーが選んだら「判断の記録」に従って記録してから実装する
 - question: 返信文案
 - skip: 理由
 
@@ -114,7 +114,7 @@ design の項目は、ユーザーが選択肢を選ぶまで実装しない。�
 `commit-strategy` Skill のルールに従う。
 
 - fix は原則 1 スレッド = 1 コミット。関連する指摘はまとめてよい。
-- design はユーザーの決定どおりに実装し、コミット本文に決定内容と理由を書く。決定が設計判断にあたる場合は `adr-writer` Skill で ADR に記録する。
+- design はユーザーの決定どおりに実装し、コミット本文に決定内容と理由を書く。記録先は「判断の記録」に従う。
 - コミットメッセージは `<type>: <要約>`(type は feat / fix / refactor / test / docs / chore)。本文に PR 番号と対応したスレッド ID をすべて書き、関係する要件 ID があれば `Refs:` に書く。
 
   ```text
@@ -147,7 +147,7 @@ design の項目は、ユーザーが選択肢を選ぶまで実装しない。�
    | 分類 | 本文 | resolve |
    |---|---|---|
    | fix | 「対応しました: <commit sha>」と変更の要約 | true |
-   | design(決定済み) | 「<選んだ案> で対応しました: <commit sha>。記録: ADR-NNNN(<リンク>)。理由: ...」 | true |
+   | design(決定済み) | 「<選んだ案> で対応しました: <commit sha>。記録: <ADR-NNNN(リンク) または requirements.md などの該当箇所>。理由: ...」 | true |
    | design(未決定) | 返信しない | - |
    | question | 承認された回答文 | **false**(質問者が resolve する) |
    | skip | 対応済みのコミット、または指摘箇所が消えた理由 | true |
