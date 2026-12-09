@@ -451,7 +451,7 @@ your-repo/
 
 ## 12. 設計判断の記録
 
-（2026-11-21、11-22、11-29、11-30、12-05、12-06 に追加）
+（2026-11-21、11-22、11-29、11-30、12-05、12-06、12-09 に追加）
 
 決定済み事項の索引。2026-11-22 以降の判断は ADR（[docs/adr/](../adr/README.md)）に背景・比較した案・影響を記録し、この表には 1 行の要約と ADR へのリンクを書く（[ADR-0001](../adr/0001-record-decisions-as-adr.md)）。
 
@@ -501,3 +501,4 @@ your-repo/
 | claude-code プロファイルの許可キー | requirements.md 3 章の表を正とする（Agent Skills 仕様の 6 キーと Claude Code の拡張キー 14 個）（[ADR-0026](../adr/0026-claude-code-profile-keys.md)） |
 | `[frontmatter].extra_keys` | v0.1 で W003 に反映する。どの PR で入れるかは計画で決める（[ADR-0027](../adr/0027-extra-keys-in-v01.md)） |
 | v0.1 の `[frontmatter].profile` | 値によらず claude-code の許可キーで検証する。切り替えは後の PR（[ADR-0028](../adr/0028-profile-fixed-claude-code-in-v01.md)） |
+| 判断の記録先 | 中身で ADR・requirements.md・design.md・計画・記録しないに振り分け、ADR は版をまたぐ設計判断に限る。迷ったら ADR 以外を推奨にする（[ADR-0029](../adr/0029-record-destination-by-content.md)） |
