@@ -35,7 +35,7 @@ musubi は、計画の承認と PR のレビューだけを人間が行い、そ
 | [commit-strategy](skills/commit-strategy/SKILL.md) | コミットの粒度とメッセージの書式 |
 | [pr-review](skills/pr-review/SKILL.md) | 差分を要件・設計・ルールに照らしてレビューする |
 | [address-pr](skills/address-pr/SKILL.md) | PR のレビューコメントに対応する |
-| [adr-writer](skills/adr-writer/SKILL.md) | 設計判断を ADR に記録する |
+| [adr-writer](skills/adr-writer/SKILL.md) | 判断の記録先（ADR・仕様・計画）を決め、設計判断を ADR に記録する |
 
 各 Skill の frontmatter には、musubi 自身の書式（`deps.requires` / `deps.related`）で Skill 間の依存を書いている。
 
