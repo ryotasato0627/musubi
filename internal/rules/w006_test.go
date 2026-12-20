@@ -37,7 +37,7 @@ func TestW006_Misplaced(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			snap := Snapshot(scanFixture(t, tt.fixture))
+			snap := Snapshot(scanFixture(t, tt.fixture), Options{})
 			var files []string
 			for _, d := range snap.Diagnostics {
 				if d.RuleID != "W006" {
@@ -58,7 +58,7 @@ func TestW006_Misplaced(t *testing.T) {
 
 func TestW006_Message(t *testing.T) {
 	idx := &index.Index{Root: ".claude/skills", Misplaced: []string{".claude/skills/SKILL.md"}}
-	got := checkW006(idx)
+	got := checkW006(idx, Options{})
 	want := "標準配置外の SKILL.md のため SKILL として扱いません（.claude/skills/<name>/SKILL.md に置いてください）"
 	if len(got) != 1 || got[0].Message != want {
 		t.Errorf("checkW006 = %+v, want message %q", got, want)

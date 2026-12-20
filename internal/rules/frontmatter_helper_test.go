@@ -14,10 +14,15 @@ func fixtureRoot(name string) string {
 	return "../../testdata/" + name + "/.claude/skills"
 }
 
-// diagnosticsOf は idx に全ルールを適用し、ruleID の診断だけを返す。
+// diagnosticsOf は idx に全ルールを既定の Options で適用し、ruleID の診断だけを返す。
 func diagnosticsOf(idx *index.Index, ruleID string) []index.Diagnostic {
+	return diagnosticsWith(idx, Options{}, ruleID)
+}
+
+// diagnosticsWith は idx に全ルールを opts で適用し、ruleID の診断だけを返す。
+func diagnosticsWith(idx *index.Index, opts Options, ruleID string) []index.Diagnostic {
 	var ds []index.Diagnostic
-	for _, d := range Snapshot(idx).Diagnostics {
+	for _, d := range Snapshot(idx, opts).Diagnostics {
 		if d.RuleID == ruleID {
 			ds = append(ds, d)
 		}

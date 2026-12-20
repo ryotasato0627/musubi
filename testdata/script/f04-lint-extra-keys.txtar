@@ -1,0 +1,39 @@
+# F-04, W003: .musubi/config.toml の [frontmatter].extra_keys に書いたキーは W003 にしない（ADR-0027）。
+# 書いていないキーは従来どおり W003（warning だけなら終了コード 0）。metadata の中のキーは対象外のまま。
+
+exitcode 0 musubi lint
+! stdout '"version"'
+stdout -count=1 '^warn +W003 +extra-key +frontmatter のキー "owner" は claude-code プロファイルで許可されていません'
+! stdout 'alpha'
+stdout '^0 errors, 1 warning$'
+! stderr .
+
+# extra_keys を空にすると、version も W003 になる。
+cp config-empty.toml .musubi/config.toml
+exitcode 0 musubi lint
+stdout -count=1 '^warn +W003 +extra-key +frontmatter のキー "version" は'
+stdout -count=1 '^warn +W003 +extra-key +frontmatter のキー "owner" は'
+stdout '^0 errors, 2 warnings$'
+! stderr .
+
+-- .musubi/config.toml --
+[frontmatter]
+extra_keys = ["version"]
+-- config-empty.toml --
+[frontmatter]
+extra_keys = []
+-- .claude/skills/alpha/SKILL.md --
+---
+name: alpha
+description: alpha skill
+metadata:
+  owner: me
+  version: "1.0.0"
+---
+-- .claude/skills/extra-key/SKILL.md --
+---
+name: extra-key
+description: has keys outside the claude-code profile
+version: 1.0.0
+owner: me
+---

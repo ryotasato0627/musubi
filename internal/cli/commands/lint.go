@@ -29,7 +29,7 @@ func NewLintCommand(root *string, cfg *config.Config) *cobra.Command {
 				SkillFile:      claude.SkillFile,
 				NoIgnore:       noIgnore,
 				AllowedTargets: cfg.Symlinks.AllowedTargets,
-			})
+			}, ruleOptions(cfg))
 			if err != nil {
 				return err
 			}
@@ -45,7 +45,7 @@ func NewLintCommand(root *string, cfg *config.Config) *cobra.Command {
 
 // buildSnapshot は探索ルートを走査し、検証ルールを適用した IndexSnapshot を作る。
 // root が空なら Claude Code の探索ルート（.claude/skills）を使う。
-func buildSnapshot(root string, opts scanner.Options) (index.IndexSnapshot, error) {
+func buildSnapshot(root string, opts scanner.Options, ropts rules.Options) (index.IndexSnapshot, error) {
 	if root == "" {
 		root = claude.SkillsRoot
 	}
@@ -53,7 +53,12 @@ func buildSnapshot(root string, opts scanner.Options) (index.IndexSnapshot, erro
 	if err != nil {
 		return index.IndexSnapshot{}, err
 	}
-	return rules.Snapshot(index.Build(res)), nil
+	return rules.Snapshot(index.Build(res), ropts), nil
+}
+
+// ruleOptions は設定のうち検証ルールが使う値を rules.Options にする。
+func ruleOptions(cfg *config.Config) rules.Options {
+	return rules.Options{ExtraKeys: cfg.Frontmatter.ExtraKeys}
 }
 
 // lintResult は error の診断が 1 件でもあれば ErrLintFailed を返す。warning と info だけなら成功。

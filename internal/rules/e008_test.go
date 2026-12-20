@@ -39,7 +39,7 @@ func TestE008_ScanErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := checkE008(&index.Index{ScanErrors: tt.errs})
+			got := checkE008(&index.Index{ScanErrors: tt.errs}, Options{})
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("checkE008 = %+v, want %+v", got, tt.want)
 			}
@@ -49,7 +49,7 @@ func TestE008_ScanErrors(t *testing.T) {
 
 // E008 は error で、SKILL に属さない（requirements.md 7 章）。
 func TestE008_Snapshot(t *testing.T) {
-	snap := Snapshot(&index.Index{ScanErrors: []index.ScanError{{File: "r/gone", Kind: scanner.ErrBrokenLink}}})
+	snap := Snapshot(&index.Index{ScanErrors: []index.ScanError{{File: "r/gone", Kind: scanner.ErrBrokenLink}}}, Options{})
 	if len(snap.Diagnostics) != 1 {
 		t.Fatalf("Diagnostics = %+v, want 1", snap.Diagnostics)
 	}

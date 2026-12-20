@@ -8,28 +8,33 @@ import (
 )
 
 // W003: 許可リスト外の frontmatter キー（requirements.md 7 章）。許可リストは claude-code プロファイルのキー
-// （design.md 7 章の既定）。対象は最上位のキーだけで、metadata の中のキーは見ない。キーごとに 1 件、位置はキー。
+// （design.md 7 章の既定、ADR-0026）に [frontmatter].extra_keys を足したもの（ADR-0027）。
+// 対象は最上位のキーだけで、metadata の中のキーは見ない。キーごとに 1 件、位置はキー。
 func init() {
 	register(Rule{ID: "W003", Severity: index.SeverityWarn, Check: checkW003})
 }
 
-// allowedKeys は W003 で許可するキー。
-var allowedKeys = func() map[string]bool {
+// allowedKeys は W003 で許可するキー。プロファイルのキーと extra のキーを合わせる。大文字小文字は区別する。
+func allowedKeys(extra []string) map[string]bool {
 	m := map[string]bool{}
 	for _, k := range claude.FrontmatterKeys() {
 		m[k] = true
 	}
+	for _, k := range extra {
+		m[k] = true
+	}
 	return m
-}()
+}
 
-func checkW003(idx *index.Index) []Finding {
+func checkW003(idx *index.Index, opts Options) []Finding {
+	allowed := allowedKeys(opts.ExtraKeys)
 	var fs []Finding
 	for _, fm := range idx.Frontmatters {
 		if fm.Err != nil {
 			continue // E001 で報告する
 		}
 		for _, k := range fm.Fields.Keys {
-			if allowedKeys[k.Name] {
+			if allowed[k.Name] {
 				continue
 			}
 			fs = append(fs, Finding{

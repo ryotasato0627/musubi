@@ -12,7 +12,7 @@ func init() {
 	register(Rule{ID: "E001", Severity: index.SeverityError, Check: checkE001})
 }
 
-func checkE001(idx *index.Index) []Finding {
+func checkE001(idx *index.Index, _ Options) []Finding {
 	var fs []Finding
 	for _, fm := range idx.Frontmatters {
 		if fm.Err == nil {
