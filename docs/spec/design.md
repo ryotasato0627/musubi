@@ -499,6 +499,6 @@ your-repo/
 | E002 の件数 | SKILL ごとに、決まった順で最初に見つかった違反 1 件だけ（[ADR-0025](../adr/0025-e002-first-violation.md)） |
 | 二重検出で全部がリンクのとき | 探索ルートからの相対パスの昇順で最初のものを残す（[ADR-0018](../adr/0018-duplicate-all-links.md)） |
 | claude-code プロファイルの許可キー | requirements.md 3 章の表を正とする（Agent Skills 仕様の 6 キーと Claude Code の拡張キー 14 個）（[ADR-0026](../adr/0026-claude-code-profile-keys.md)） |
-| `[frontmatter].extra_keys` | v0.1 で W003 に反映する。どの PR で入れるかは計画で決める（[ADR-0027](../adr/0027-extra-keys-in-v01.md)） |
+| `[frontmatter].extra_keys` | v0.1 で W003 に反映する。claude-code プロファイルの許可キーに足し、最上位のキーだけを大文字小文字を区別して照合する（[ADR-0027](../adr/0027-extra-keys-in-v01.md)） |
 | v0.1 の `[frontmatter].profile` | 値によらず claude-code の許可キーで検証する。切り替えは後の PR（[ADR-0028](../adr/0028-profile-fixed-claude-code-in-v01.md)） |
 | 判断の記録先 | 中身で ADR・requirements.md・design.md・計画・記録しないに振り分け、ADR は版をまたぐ設計判断に限る。迷ったら ADR 以外を推奨にする（[ADR-0029](../adr/0029-record-destination-by-content.md)） |
