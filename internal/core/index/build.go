@@ -31,6 +31,31 @@ type Index struct {
 	// Frontmatters は各 SKILL の SKILL ファイルと frontmatter（E001・E002・E005・E006・W001・W003 の元）。SkillID の昇順。
 	// SKILL ファイルを読めなかった SKILL は含まない（ScanErrors に入る）。
 	Frontmatters []Frontmatter
+	// Declarations は依存宣言の要素（F-06。E003・W005 と依存エッジの元）。SkillID の昇順、同じ SKILL では書かれた順。
+	// 空の要素と、同じキーの中で 2 回目以降に出てくる名前は含めない（どちらも E009 で報告する）。名前は解決しない。
+	Declarations []Declaration
+}
+
+// DeclKind は依存宣言の種類。
+type DeclKind string
+
+// 依存宣言の種類（requirements.md 6.1・6.4）。
+const (
+	DeclRequires DeclKind = "requires" // metadata の deps.requires
+	DeclRelated  DeclKind = "related"  // metadata の deps.related
+	DeclIgnore   DeclKind = "ignore"   // metadata の deps.ignore（推論の抑制。値は推論の種別）
+)
+
+// Declaration は依存宣言の要素 1 つ。
+type Declaration struct {
+	SkillID string
+	// File は宣言を書いた SKILL ファイルのパス（探索ルートを含む、/ 区切り）。
+	File string
+	Kind DeclKind
+	// Name は前後の空白を除いた要素。requires・related なら SKILL の name、ignore なら推論の種別。
+	Name string
+	// Pos は要素の位置。
+	Pos parser.Pos
 }
 
 // Frontmatter は SKILL 1 つの SKILL ファイルと frontmatter の事実。
@@ -81,6 +106,7 @@ func Build(scan scanner.Result) *Index {
 		Links:        make([]Link, 0, len(scan.Links)),
 		Duplicates:   make([]Duplicate, 0, len(scan.Duplicates)),
 		Frontmatters: make([]Frontmatter, 0, len(scan.SkillDirs)),
+		Declarations: []Declaration{},
 	}
 	for _, dir := range scan.SkillDirs {
 		id := path.Join(root, dir)
@@ -102,6 +128,9 @@ func Build(scan scanner.Result) *Index {
 		}
 		idx.Skills = append(idx.Skills, skill)
 		idx.Frontmatters = append(idx.Frontmatters, fm)
+		if fm.Err == nil {
+			idx.Declarations = append(idx.Declarations, declarations(fm)...)
+		}
 	}
 	for _, f := range scan.Misplaced {
 		idx.Misplaced = append(idx.Misplaced, path.Join(root, f))
@@ -117,6 +146,23 @@ func Build(scan scanner.Result) *Index {
 		idx.Duplicates = append(idx.Duplicates, Duplicate{Path: path.Join(root, d.Rel), Of: path.Join(root, d.Of)})
 	}
 	return idx
+}
+
+// declarations は frontmatter の依存宣言を要素ごとに並べる。空の要素と、同じキーの中の重複は除く。
+func declarations(fm Frontmatter) []Declaration {
+	var ds []Declaration
+	for _, d := range fm.Fields.Deps {
+		kind := DeclKind(strings.TrimPrefix(d.Key.Name, parser.DepsPrefix))
+		seen := map[string]bool{}
+		for _, it := range d.Items {
+			if it.Name == "" || seen[it.Name] {
+				continue
+			}
+			seen[it.Name] = true
+			ds = append(ds, Declaration{SkillID: fm.SkillID, File: fm.File, Kind: kind, Name: it.Name, Pos: it.Pos})
+		}
+	}
+	return ds
 }
 
 // countLines は行数を数える。最後の行が改行で終わっていなくても 1 行と数え、空のファイルは 0 行にする。
