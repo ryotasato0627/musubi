@@ -14,7 +14,7 @@ func init() {
 	register(Rule{ID: "E005", Severity: index.SeverityError, Check: checkE005})
 }
 
-func checkE005(idx *index.Index) []Finding {
+func checkE005(idx *index.Index, _ Options) []Finding {
 	groups := map[string][]index.Frontmatter{}
 	var order []string
 	// Frontmatters は SkillID の昇順なので、各まとまりの先頭が ID の最小になる。

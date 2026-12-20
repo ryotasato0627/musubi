@@ -22,7 +22,14 @@ type Finding struct {
 type Rule struct {
 	ID       string         // "W006" など
 	Severity index.Severity // 既定の重大度
-	Check    func(idx *index.Index) []Finding
+	Check    func(idx *index.Index, opts Options) []Finding
+}
+
+// Options は設定（.musubi/config.toml）のうち検証ルールが使う値。CLI が設定から組み立てて渡す
+// （design.md 7 章）。ゼロ値は設定ファイルが無いときと同じ結果になる。
+type Options struct {
+	// ExtraKeys は [frontmatter].extra_keys。プロファイルの許可キーに足すキー（W003、ADR-0027）。
+	ExtraKeys []string
 }
 
 var registry = map[string]Rule{}
@@ -48,12 +55,12 @@ func All() []Rule {
 	return rs
 }
 
-// Snapshot は登録済みのすべてのルールを idx に適用し、確定した IndexSnapshot を返す。
-func Snapshot(idx *index.Index) index.IndexSnapshot {
-	return snapshot(idx, All())
+// Snapshot は登録済みのすべてのルールを opts のもとで idx に適用し、確定した IndexSnapshot を返す。
+func Snapshot(idx *index.Index, opts Options) index.IndexSnapshot {
+	return snapshot(idx, All(), opts)
 }
 
-func snapshot(idx *index.Index, rs []Rule) index.IndexSnapshot {
+func snapshot(idx *index.Index, rs []Rule, opts Options) index.IndexSnapshot {
 	skills := slices.Clone(idx.Skills)
 	if skills == nil {
 		skills = []index.Skill{}
@@ -61,15 +68,15 @@ func snapshot(idx *index.Index, rs []Rule) index.IndexSnapshot {
 	return index.IndexSnapshot{
 		SchemaVersion: index.SchemaVersion,
 		Skills:        skills,
-		Diagnostics:   run(idx, rs),
+		Diagnostics:   run(idx, rs, opts),
 	}
 }
 
 // run はルールを適用し、診断を決定的な順に並べて返す（NFR-05）。
-func run(idx *index.Index, rs []Rule) []index.Diagnostic {
+func run(idx *index.Index, rs []Rule, opts Options) []index.Diagnostic {
 	diags := []index.Diagnostic{}
 	for _, r := range rs {
-		for _, f := range r.Check(idx) {
+		for _, f := range r.Check(idx, opts) {
 			diags = append(diags, index.Diagnostic{
 				RuleID:   r.ID,
 				Severity: r.Severity,

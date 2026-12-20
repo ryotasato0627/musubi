@@ -16,7 +16,7 @@ func init() {
 // maxSkillFileLines は SKILL ファイルの推奨の最大行数。
 const maxSkillFileLines = 500
 
-func checkW001(idx *index.Index) []Finding {
+func checkW001(idx *index.Index, _ Options) []Finding {
 	var fs []Finding
 	for _, fm := range idx.Frontmatters {
 		if fm.Lines <= maxSkillFileLines {

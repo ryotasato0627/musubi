@@ -12,7 +12,7 @@ func init() {
 	register(Rule{ID: "W006", Severity: index.SeverityWarn, Check: checkW006})
 }
 
-func checkW006(idx *index.Index) []Finding {
+func checkW006(idx *index.Index, _ Options) []Finding {
 	fs := make([]Finding, 0, len(idx.Misplaced))
 	for _, file := range idx.Misplaced {
 		fs = append(fs, Finding{

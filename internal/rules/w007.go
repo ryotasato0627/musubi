@@ -12,7 +12,7 @@ func init() {
 	register(Rule{ID: "W007", Severity: index.SeverityWarn, Check: checkW007})
 }
 
-func checkW007(idx *index.Index) []Finding {
+func checkW007(idx *index.Index, _ Options) []Finding {
 	skills := make(map[string]bool, len(idx.Skills))
 	for _, s := range idx.Skills {
 		skills[s.ID] = true

@@ -22,16 +22,16 @@ func TestW007_OutsideRepository(t *testing.T) {
 		{Message: msg, Location: &index.Location{File: "r/dup"}},
 		{SkillID: "r/ext", Message: msg, Location: &index.Location{File: "r/ext"}},
 	}
-	if got := checkW007(idx); !reflect.DeepEqual(got, want) {
+	if got := checkW007(idx, Options{}); !reflect.DeepEqual(got, want) {
 		t.Errorf("checkW007 = %+v, want %+v", got, want)
 	}
-	if got := checkW007(&index.Index{}); len(got) != 0 {
+	if got := checkW007(&index.Index{}, Options{}); len(got) != 0 {
 		t.Errorf("checkW007 (no links) = %+v, want none", got)
 	}
 }
 
 func TestW007_Snapshot(t *testing.T) {
-	snap := Snapshot(&index.Index{Links: []index.Link{{Path: "r/ext", Target: "/x", OutsideRepo: true}}})
+	snap := Snapshot(&index.Index{Links: []index.Link{{Path: "r/ext", Target: "/x", OutsideRepo: true}}}, Options{})
 	if len(snap.Diagnostics) != 1 {
 		t.Fatalf("Diagnostics = %+v, want 1", snap.Diagnostics)
 	}

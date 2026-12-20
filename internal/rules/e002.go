@@ -22,7 +22,7 @@ const maxNameLen = 64
 // frontmatterStart は frontmatter の先頭（1 行目の ---）。キーが無いときの位置に使う。
 var frontmatterStart = parser.Pos{Line: 1, Column: 1}
 
-func checkE002(idx *index.Index) []Finding {
+func checkE002(idx *index.Index, _ Options) []Finding {
 	var fs []Finding
 	for _, fm := range idx.Frontmatters {
 		if fm.Err != nil {
