@@ -46,6 +46,10 @@ type Frontmatter struct {
 	Description *Value
 	// Keys は最上位のキー。書かれた順に並ぶ（W003 の元）。入れ子のキー（metadata の中など）は含まない。
 	Keys []Key
+	// Metadata は metadata キーの値（E009 の元）。キーが無ければ nil。
+	Metadata *Metadata
+	// Deps は metadata の依存宣言（deps.requires・deps.related・deps.ignore）のうち値が文字列のもの。書かれた順（F-06）。
+	Deps []DepDecl
 }
 
 // Key は frontmatter の最上位のキー 1 つ。
@@ -142,6 +146,8 @@ func ParseFrontmatter(src []byte) (Frontmatter, error) {
 			fm.Name = value(mv, decoded[key])
 		case "description":
 			fm.Description = value(mv, decoded[key])
+		case "metadata":
+			fm.Metadata, fm.Deps = parseMetadata(mv, decoded[key])
 		}
 	}
 	return fm, nil

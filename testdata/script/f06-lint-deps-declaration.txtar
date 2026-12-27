@@ -1,0 +1,31 @@
+# F-04, F-06, E009: 依存宣言の書式の誤りは error で、終了コード 1。
+# 前後の空白を含む正しい宣言には診断を出さない。名前は解決しない（存在しない SKILL の名前でも E009 にしない）。
+
+exitcode 1 musubi lint
+stdout -count=1 '^error +E009 +bad-deps +deps.requires で "alpha" が重複しています$'
+stdout -count=1 '^error +E009 +bad-deps +metadata のキー "deps.require" は未知の依存宣言です'
+! stdout 'good-deps'
+stdout '^2 errors, 0 warnings$'
+! stderr .
+
+-- .claude/skills/alpha/SKILL.md --
+---
+name: alpha
+description: alpha skill
+---
+-- .claude/skills/good-deps/SKILL.md --
+---
+name: good-deps
+description: declares dependencies with spaces
+metadata:
+  deps.requires: " alpha , not-yet-written "
+  deps.related: alpha
+---
+-- .claude/skills/bad-deps/SKILL.md --
+---
+name: bad-deps
+description: declares dependencies with mistakes
+metadata:
+  deps.requires: "alpha, alpha"
+  deps.require: alpha
+---

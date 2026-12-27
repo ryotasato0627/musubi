@@ -63,7 +63,8 @@ func TestF01_Build(t *testing.T) {
 			{Path: r + "/beta", Target: "/shared/beta", OutsideRepo: true, Allowed: true},
 			{Path: r + "/gamma", Target: "/repo/alpha"},
 		},
-		Duplicates: []Duplicate{{Path: r + "/gamma", Of: r + "/alpha"}},
+		Duplicates:   []Duplicate{{Path: r + "/gamma", Of: r + "/alpha"}},
+		Declarations: []Declaration{},
 		Frontmatters: []Frontmatter{
 			{SkillID: r + "/alpha", File: r + "/alpha/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("alpha", 2, 7), Description: str("a", 3, 14), Keys: keys}},
 			{SkillID: r + "/beta", File: r + "/beta/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("beta", 2, 7), Description: str("b", 3, 14), Keys: keys}},
@@ -137,5 +138,34 @@ func TestW001_CountLines(t *testing.T) {
 				t.Errorf("countLines(%q) = %d, want %d", tt.src, got, tt.want)
 			}
 		})
+	}
+}
+
+// F-06: 依存宣言は要素ごとに Declarations に入る。空の要素と、同じキーの中の重複は除く。
+// 名前は解決しない（存在しない SKILL の名前もそのまま残す）。frontmatter を読めない SKILL は含めない。
+func TestF06_Build_Declarations(t *testing.T) {
+	root := t.TempDir()
+	writeSkills(t, root, map[string]string{
+		"alpha":  "---\nname: alpha\nmetadata:\n  deps.requires: \"beta, missing,,beta\"\n  deps.related: beta\n  deps.ignore: mention\n  deps.unknown: x\n---\n",
+		"beta":   "---\nname: beta\nmetadata:\n  deps.requires: alpha\n---\n",
+		"broken": "---\nname: [\nmetadata:\n  deps.requires: alpha\n---\n",
+	})
+	res, err := scanner.Scan(root, scanner.Options{SkillFile: "SKILL.md"})
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	r := filepath.ToSlash(root)
+	decl := func(skill string, kind DeclKind, name string, line, col int) Declaration {
+		return Declaration{SkillID: r + "/" + skill, File: r + "/" + skill + "/SKILL.md", Kind: kind, Name: name, Pos: parser.Pos{Line: line, Column: col}}
+	}
+	want := []Declaration{
+		decl("alpha", DeclRequires, "beta", 4, 19),
+		decl("alpha", DeclRequires, "missing", 4, 25),
+		decl("alpha", DeclRelated, "beta", 5, 17),
+		decl("alpha", DeclIgnore, "mention", 6, 16),
+		decl("beta", DeclRequires, "alpha", 4, 18),
+	}
+	if got := Build(res).Declarations; !reflect.DeepEqual(got, want) {
+		t.Errorf("Declarations =\n%+v\nwant\n%+v", got, want)
 	}
 }
