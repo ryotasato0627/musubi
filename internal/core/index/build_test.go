@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ryotasato0627/musubi/internal/core/parser"
+	"github.com/ryotasato0627/musubi/internal/core/resolver"
 	"github.com/ryotasato0627/musubi/internal/core/scanner"
 )
 
@@ -65,6 +66,7 @@ func TestF01_Build(t *testing.T) {
 		},
 		Duplicates:   []Duplicate{{Path: r + "/gamma", Of: r + "/alpha"}},
 		Declarations: []Declaration{},
+		References:   []Reference{},
 		Frontmatters: []Frontmatter{
 			{SkillID: r + "/alpha", File: r + "/alpha/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("alpha", 2, 7), Description: str("a", 3, 14), Keys: keys}},
 			{SkillID: r + "/beta", File: r + "/beta/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("beta", 2, 7), Description: str("b", 3, 14), Keys: keys}},
@@ -167,5 +169,33 @@ func TestF06_Build_Declarations(t *testing.T) {
 	}
 	if got := Build(res).Declarations; !reflect.DeepEqual(got, want) {
 		t.Errorf("Declarations =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// F-04: 本文のリンクは SKILL ごとに書かれた順で References に入り、Path Resolver の結果を持つ。
+// frontmatter を読めない SKILL のリンクも含める。
+func TestF04_Build_References(t *testing.T) {
+	root := t.TempDir()
+	writeSkills(t, root, map[string]string{
+		"alpha":  "---\nname: alpha\n---\n[b](../beta/SKILL.md) [m](missing.md#x) [u](https://example.com)\n",
+		"beta":   "---\nname: beta\n---\n",
+		"broken": "---\nname: [\n---\n[s](SKILL.md)\n",
+	})
+	res, err := scanner.Scan(root, scanner.Options{SkillFile: "SKILL.md"})
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	r := filepath.ToSlash(root)
+	ref := func(skill, dest string, col int, target resolver.Result) Reference {
+		return Reference{SkillID: r + "/" + skill, File: r + "/" + skill + "/SKILL.md", Dest: dest, Pos: parser.Pos{Line: 4, Column: col}, Target: target}
+	}
+	want := []Reference{
+		ref("alpha", "../beta/SKILL.md", 1, resolver.Result{Class: resolver.ClassOtherSkill, Path: r + "/beta/SKILL.md", Skill: "beta", Exists: true}),
+		ref("alpha", "missing.md#x", 23, resolver.Result{Class: resolver.ClassSelf, Path: r + "/alpha/missing.md", Skill: "alpha"}),
+		ref("alpha", "https://example.com", 41, resolver.Result{Class: resolver.ClassExternal}),
+		ref("broken", "SKILL.md", 1, resolver.Result{Class: resolver.ClassSelf, Path: r + "/broken/SKILL.md", Skill: "broken", Exists: true}),
+	}
+	if got := Build(res).References; !reflect.DeepEqual(got, want) {
+		t.Errorf("References =\n%+v\nwant\n%+v", got, want)
 	}
 }

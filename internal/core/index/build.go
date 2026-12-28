@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/ryotasato0627/musubi/internal/core/parser"
+	"github.com/ryotasato0627/musubi/internal/core/resolver"
 	"github.com/ryotasato0627/musubi/internal/core/scanner"
 )
 
@@ -34,6 +35,21 @@ type Index struct {
 	// Declarations は依存宣言の要素（F-06。E003・W005 と依存エッジの元）。SkillID の昇順、同じ SKILL では書かれた順。
 	// 空の要素と、同じキーの中で 2 回目以降に出てくる名前は含めない（どちらも E009 で報告する）。名前は解決しない。
 	Declarations []Declaration
+	// References は SKILL ファイルの本文のリンクと、その解決結果（F-04。E007 の元）。SkillID の昇順、同じ SKILL では書かれた順。
+	References []Reference
+}
+
+// Reference は本文のリンク 1 つと、Path Resolver による解決結果（design.md 3 章）。
+type Reference struct {
+	SkillID string
+	// File はリンクを書いたファイルのパス（探索ルートを含む、/ 区切り）。
+	File string
+	// Dest は書かれたリンク先（Markdown のエスケープを戻したもの）。
+	Dest string
+	// Pos はリンクの位置。
+	Pos parser.Pos
+	// Target は解決結果。
+	Target resolver.Result
 }
 
 // DeclKind は依存宣言の種類。
@@ -107,7 +123,10 @@ func Build(scan scanner.Result) *Index {
 		Duplicates:   make([]Duplicate, 0, len(scan.Duplicates)),
 		Frontmatters: make([]Frontmatter, 0, len(scan.SkillDirs)),
 		Declarations: []Declaration{},
+		References:   []Reference{},
 	}
+	res := resolver.New(root, scan.SkillDirs)
+	readErrs := map[string]bool{}
 	for _, dir := range scan.SkillDirs {
 		id := path.Join(root, dir)
 		skill := Skill{ID: id, Name: path.Base(dir), Dir: id, Root: root}
@@ -131,12 +150,23 @@ func Build(scan scanner.Result) *Index {
 		if fm.Err == nil {
 			idx.Declarations = append(idx.Declarations, declarations(fm)...)
 		}
+		for _, l := range parser.ParseLinks(src) {
+			r := Reference{SkillID: id, File: fm.File, Dest: l.Dest, Pos: l.Pos, Target: res.Resolve(dir, dir, l.Dest)}
+			idx.References = append(idx.References, r)
+			// 存在を確かめる途中で読めなかったディレクトリは探索エラー（E008）として 1 回だけ記録する
+			if e := r.Target.Err; e != nil && !readErrs[e.Path] {
+				readErrs[e.Path] = true
+				idx.ScanErrors = append(idx.ScanErrors, ScanError{File: e.Path, Kind: scanner.ErrUnreadable, Err: e.Err})
+			}
+		}
 	}
 	for _, f := range scan.Misplaced {
 		idx.Misplaced = append(idx.Misplaced, path.Join(root, f))
 	}
 	for _, e := range scan.Errors {
-		idx.ScanErrors = append(idx.ScanErrors, ScanError{File: filepath.ToSlash(e.Path), Kind: e.Kind, Err: e.Err})
+		if f := filepath.ToSlash(e.Path); !readErrs[f] {
+			idx.ScanErrors = append(idx.ScanErrors, ScanError{File: f, Kind: e.Kind, Err: e.Err})
+		}
 	}
 	slices.SortFunc(idx.ScanErrors, func(a, b ScanError) int { return strings.Compare(a.File, b.File) })
 	for _, l := range scan.Links {
