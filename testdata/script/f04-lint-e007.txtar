@@ -1,0 +1,29 @@
+# F-04, E007: 本文のリンク先ファイルが無ければ error で終了コード 1（design.md 3 章）。
+# 存在するファイル・外部 URL・アンカー・コードの中のリンクは E007 にしない。
+
+exitcode 1 musubi lint
+stdout -count=1 '^error +E007 +alpha +リンク先のファイルがありません（references/missing\.md）'
+stdout -count=1 'リンク先のファイルがありません（references/Checklist\.md。大文字小文字が実ファイル名 .*references[/\\]checklist\.md と一致しません）'
+! stdout 'https://example.com'
+! stdout 'code-missing'
+stdout '^2 errors, 0 warnings$'
+! stderr .
+
+-- .claude/skills/alpha/SKILL.md --
+---
+name: alpha
+description: alpha skill
+---
+
+- [checklist](references/checklist.md#usage)
+- [beta](../beta/SKILL.md)
+- [missing](references/missing.md)
+- [case](references/Checklist.md)
+- [url](https://example.com/missing.md) [page](#top) `[code](code-missing.md)`
+-- .claude/skills/alpha/references/checklist.md --
+# checklist
+-- .claude/skills/beta/SKILL.md --
+---
+name: beta
+description: beta skill
+---
