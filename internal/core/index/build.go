@@ -125,7 +125,7 @@ func Build(scan scanner.Result) *Index {
 		Declarations: []Declaration{},
 		References:   []Reference{},
 	}
-	res := resolver.New(root, scan.SkillDirs)
+	res := resolver.New(root, scan.Repo, scan.SkillDirs)
 	readErrs := map[string]bool{}
 	for _, dir := range scan.SkillDirs {
 		id := path.Join(root, dir)

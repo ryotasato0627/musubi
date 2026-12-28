@@ -7,7 +7,7 @@ import (
 )
 
 // E007: 本文のリンク先ファイルが存在しない（大文字小文字の違いも不一致とする）（requirements.md 7 章、design.md 3 章）。
-// 存在を確かめるのは探索ルートの中を指すリンクだけで、外部 URL・アンカー・探索ルートの外・絶対パスは対象外。
+// 存在を確かめるのはリポジトリの中を指す相対パスだけで、外部 URL・アンカー・リポジトリの外・絶対パスは対象外。
 func init() {
 	register(Rule{ID: "E007", Severity: index.SeverityError, Check: checkE007})
 }

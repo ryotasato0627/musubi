@@ -25,22 +25,26 @@ const (
 	ClassOtherSkill Class = "other-skill"
 	// ClassNoSkill は探索ルートの中だが、どの SKILL の中でもないパス（探索ルートそのものを含む）。
 	ClassNoSkill Class = "no-skill"
-	// ClassOutsideRoot は `..` で探索ルートの外に出るパス。
-	ClassOutsideRoot Class = "outside-root"
+	// ClassInRepo は `..` で探索ルートの外に出るが、リポジトリの中にとどまるパス（`../../../README.md`）。
+	ClassInRepo Class = "in-repo"
+	// ClassOutsideRepo は `..` でリポジトリの外に出るパス。
+	ClassOutsideRepo Class = "outside-repo"
 	// ClassAbsolute は絶対パス（`/etc/hosts`、`C:/x`、`\\server\x`）。
 	ClassAbsolute Class = "absolute"
 )
 
-// Checked は、その分類のリンクで存在を確かめることを表す。探索ルートの中を指すものだけを確かめる。
+// Checked は、その分類のリンクで存在を確かめることを表す。リポジトリの中を指す相対パスだけを確かめ、
+// リポジトリの外と絶対パスは確かめない（design.md 3 章）。
 func (c Class) Checked() bool {
-	return c == ClassSelf || c == ClassOtherSkill || c == ClassNoSkill
+	return c == ClassSelf || c == ClassOtherSkill || c == ClassNoSkill || c == ClassInRepo
 }
 
 // Result はリンク 1 つを解決した結果。診断にはしない（Rules 層が E007 に変換する）。
 type Result struct {
 	Class Class
-	// Path は正規化したリンク先（/ 区切り）。探索ルートの中なら探索ルートを含むパス、
-	// ClassOutsideRoot なら探索ルートからの相対（`../x`）、ClassAbsolute なら絶対パス。外部 URL とアンカーは空。
+	// Path は正規化したリンク先（/ 区切り）。リポジトリの中なら探索ルートを含むパス（探索ルートの外なら `..` を
+	// 解いたもの）、ClassOutsideRepo なら探索ルートからの相対（`../x`）、ClassAbsolute なら絶対パス。
+	// 外部 URL とアンカーは空。
 	Path string
 	// Skill は ClassSelf・ClassOtherSkill のとき、指す SKILL のディレクトリ（探索ルートからの相対）。
 	Skill string
@@ -59,24 +63,38 @@ type ReadError struct {
 	Err  error
 }
 
-// Resolver は探索ルートと SKILL の一覧をもとにリンクを解決する。
+// Resolver は探索ルート・リポジトリの範囲・SKILL の一覧をもとにリンクを解決する。
 type Resolver struct {
 	root   string
+	ups    int // 探索ルートからリポジトリのルートまでの `..` の数
 	skills map[string]bool
 }
 
-// New は Resolver を作る。root は探索ルート（/ 区切り）、skills は SKILL のディレクトリ（探索ルートからの相対、
-// ルート直下の名前）。
-func New(root string, skills []string) *Resolver {
+// New は Resolver を作る。root は探索ルート（/ 区切り）、repo はリポジトリのルートの探索ルートからの相対パス
+// （/ 区切り。scanner.Result.Repo のように `..` だけからなる。"." か空なら探索ルートと同じ）、
+// skills は SKILL のディレクトリ（探索ルートからの相対、ルート直下の名前）。
+func New(root, repo string, skills []string) *Resolver {
 	m := make(map[string]bool, len(skills))
 	for _, s := range skills {
 		m[s] = true
 	}
-	return &Resolver{root: root, skills: m}
+	return &Resolver{root: root, ups: leadingUps(path.Clean(repo)), skills: m}
+}
+
+// leadingUps は正規化済みの相対パス rel の先頭に続く `..` の数を返す。
+func leadingUps(rel string) int {
+	n := 0
+	for _, name := range strings.Split(rel, "/") {
+		if name != ".." {
+			break
+		}
+		n++
+	}
+	return n
 }
 
 // Resolve は SKILL skill（探索ルートからの相対）の中のディレクトリ fromDir（探索ルートからの相対）にある
-// ファイルのリンク先 dest を、design.md 3 章の手順で分類・正規化し、探索ルートの中なら存在を確かめる。
+// ファイルのリンク先 dest を、design.md 3 章の手順で分類・正規化し、リポジトリの中なら存在を確かめる。
 func (r *Resolver) Resolve(skill, fromDir, dest string) Result {
 	if isExternal(dest) {
 		return Result{Class: ClassExternal}
@@ -98,7 +116,12 @@ func (r *Resolver) Resolve(skill, fromDir, dest string) Result {
 	// 3. リンク元のディレクトリを基準に結合し、`..` を正規化する
 	rel := path.Join(fromDir, dest)
 	if rel == ".." || strings.HasPrefix(rel, "../") {
-		return Result{Class: ClassOutsideRoot, Path: rel}
+		if leadingUps(rel) > r.ups {
+			return Result{Class: ClassOutsideRepo, Path: rel}
+		}
+		res := Result{Class: ClassInRepo, Path: path.Join(r.root, rel)}
+		r.check(&res, rel)
+		return res
 	}
 	// 4. 自分の SKILL／他の SKILL／どの SKILL でもない、を判定する。SKILL のディレクトリ名は大文字小文字まで比べる
 	res := Result{Class: ClassNoSkill, Path: path.Join(r.root, rel)}
@@ -116,14 +139,23 @@ func (r *Resolver) Resolve(skill, fromDir, dest string) Result {
 
 // check は探索ルートからの相対パス rel の各要素が、実際のディレクトリの項目名と完全に一致するかを確かめる。
 // macOS・Windows で大文字小文字だけが違うパスが見つかってしまうのを避けるため、os.Stat ではなく項目名で比べる。
+// 先頭の `..` は探索ルートの祖先へ字句的にたどり、その先の要素から比べる（リポジトリの範囲の判定とそろえる）。
 func (r *Resolver) check(res *Result, rel string) {
+	actual := r.root // 実際の項目名でたどったパス
+	names := strings.Split(rel, "/")
 	if rel == "." {
-		res.Exists = true // 探索ルートそのもの
+		names = nil
+	}
+	for len(names) > 0 && names[0] == ".." {
+		actual = path.Join(actual, "..")
+		names = names[1:]
+	}
+	if len(names) == 0 {
+		res.Exists = true // 探索ルートそのもの、またはリポジトリの中にあるその祖先
 		return
 	}
-	actual := r.root // 実際の項目名でたどったパス
 	folded := false
-	for _, name := range strings.Split(rel, "/") {
+	for _, name := range names {
 		entries, err := os.ReadDir(filepath.FromSlash(actual))
 		if err != nil {
 			if !errors.Is(err, fs.ErrNotExist) && !isNotDir(err) {

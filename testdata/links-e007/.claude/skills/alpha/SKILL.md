@@ -21,7 +21,7 @@ description: テスト用の SKILL。リンクの存在確認（E007）を検証
 - ![img](assets/logo.png)
 - [ref][ok]
 - `[code](code-missing.md)`
-- [outside](../../../../outside-missing.md)
+- [repo](../../../README.md)
 - [absolute](/etc/musubi-missing)
 
 <!-- [comment](comment-missing.md) -->
