@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/ryotasato0627/musubi/internal/analyzers"
 	"github.com/ryotasato0627/musubi/internal/core/index"
 )
 
@@ -68,6 +69,7 @@ func snapshot(idx *index.Index, rs []Rule, opts Options) index.IndexSnapshot {
 	return index.IndexSnapshot{
 		SchemaVersion: index.SchemaVersion,
 		Skills:        skills,
+		Edges:         analyzers.References(idx).Edges,
 		Diagnostics:   run(idx, rs, opts),
 	}
 }
