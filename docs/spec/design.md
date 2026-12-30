@@ -123,7 +123,7 @@ Markdown Parser → Link Extraction → Path Resolver → File Validation → De
 
 ### 4.4 言及の推論（F-12）
 
-本文に名前が出ただけでは依存とは限らない（「このリポジトリでは api-review を使わない」など）。そこで検出方法ごとに信頼度を付け、v0.2 では高・中だけを対象にする。推論エッジは信頼度（`Edge.Confidence`）を持ち、I001 のメッセージと GUI の表示に反映する。
+本文に名前が出ただけでは依存とは限らない（「このリポジトリでは api-review を使わない」など）。そこで検出方法ごとに信頼度を付け、v0.2 では高・中だけを対象にする。言及から作るエッジ（`mention`）は信頼度（`Edge.Confidence`）を持ち、I001 のメッセージと GUI の表示に反映する。
 
 | 段階 | 検出方法 | 信頼度 | v0.2 |
 | --- | --- | --- | --- |
@@ -178,11 +178,13 @@ api-review
 $ musubi lint
 error  E003  api-review    requires "test-writer" が見つかりません（候補: test-writing）
 warn   W001  test-writing  SKILL.md が 500 行を超えています（610 行）
-warn   W004  adr-writer    ../api-review/references/x.md を直接参照しています
+warn   W004  adr-writer    ../api-review/references/x.md を直接参照しています（他の SKILL api-review のファイルです。頼るなら deps.requires で宣言してください）
 1 error, 2 warnings
 ```
 
 診断は重大度 → ルール ID → 位置 → SKILL → メッセージの順に並ぶ（[ADR-0013](../adr/0013-diagnostic-order.md)）。表・JSON・SARIF で同じ順にする。
+
+W004 のメッセージは、リンク先の分類（3 章）ごとの補足を括弧書きで付ける。他 SKILL のファイルなら「他の SKILL `<name>` のファイルです。頼るなら deps.requires で宣言してください」、リポジトリ外なら「リポジトリの外のファイルです」、絶対パスなら「絶対パスです」、どの SKILL でもないリポジトリ内のパスなら「どの SKILL にも属さないファイルです」とする（PR #24 の D3。補足を付けない案は、どう直せばよいかが分からないため採らない）。
 
 ### 5.3 SARIF 出力（`--format sarif`）
 
@@ -315,12 +317,12 @@ type Resolution string // "resolved" | "missing" | "ambiguous"
 // Edge は依存 1 本。宣言は名前で書かれるので、解決前の名前も残す
 type Edge struct {
 	FromID     string     `json:"fromId"`
-	ToName     string     `json:"toName"` // 宣言に書かれた名前
+	ToName     string     `json:"toName"` // 宣言に書かれた名前。推論エッジは相手の SKILL の name
 	ToIDs      []string   `json:"toIds"`  // 解決後。missing なら空、ambiguous なら複数
 	Kind       EdgeKind   `json:"kind"`
 	Origin     string     `json:"origin"` // "declared" | "inferred"
 	Resolution Resolution `json:"resolution"`
-	Confidence string     `json:"confidence,omitempty"` // 推論エッジのみ: high | medium
+	Confidence string     `json:"confidence,omitempty"` // mention のみ: high | medium
 	Location   *Location  `json:"location,omitempty"`
 }
 
@@ -347,6 +349,11 @@ type IndexSnapshot struct {
 	Diagnostics   []Diagnostic `json:"diagnostics"`
 }
 ```
+
+`file-ref` エッジ（3 章）は、他の SKILL のファイルへのリンクから作る推論エッジで、`Origin` は `inferred`、`Resolution` は `resolved` とする。
+
+- 本数：リンクを書いた SKILL と相手の SKILL の組ごとに 1 本にまとめ、`Location` は最初に書かれたリンクの位置にする。並びは `FromID`、相手の ID の昇順（PR #24 の D1。リンクごとに 1 本とする案は、GUI で同じ組の線が重なり、両側の宣言を 1 本に統合する `related`（4.2）ともそろわないため採らない）
+- `ToName` と `Confidence`：`ToName` は相手の SKILL の `name`（frontmatter）、`Confidence` は空にする。`Confidence` は言及の推論（4.4）の信頼度を表すもので、`file-ref` はパスの解決で相手が決まるため持たない（PR #24 の D2。`ToName` をディレクトリ名にする案は、宣言・表示に使う `name` とずれるため、`Confidence` を `high` にする案は、`mention` の信頼度と意味が混ざるため採らない）
 
 `metadata` はいったん `any` として読み、文字列→文字列であることを検証してから `map[string]string` に入れる（違反は E009）。
 

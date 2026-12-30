@@ -40,9 +40,49 @@ type Diagnostic struct {
 	Fixable  bool       `json:"fixable"`
 }
 
+// EdgeKind はエッジの種類（requirements.md 6.1）。
+type EdgeKind string
+
+// エッジの種類。
+const (
+	EdgeRequires EdgeKind = "requires"
+	EdgeRelated  EdgeKind = "related"
+	EdgeFileRef  EdgeKind = "file-ref"
+	EdgeMention  EdgeKind = "mention"
+)
+
+// エッジの由来（Edge.Origin）。
+const (
+	OriginDeclared = "declared"
+	OriginInferred = "inferred"
+)
+
+// Resolution はエッジの名前解決の結果（design.md 4.1）。
+type Resolution string
+
+// 名前解決の結果。
+const (
+	ResolutionResolved  Resolution = "resolved"
+	ResolutionMissing   Resolution = "missing"
+	ResolutionAmbiguous Resolution = "ambiguous"
+)
+
+// Edge は SKILL 間の依存 1 本（design.md 8 章）。宣言は名前で書かれるので、解決前の名前も残す。
+type Edge struct {
+	FromID     string     `json:"fromId"`
+	ToName     string     `json:"toName"` // 宣言に書かれた名前。推論エッジは相手の SKILL の name
+	ToIDs      []string   `json:"toIds"`  // 解決後。missing なら空、ambiguous なら複数
+	Kind       EdgeKind   `json:"kind"`
+	Origin     string     `json:"origin"` // "declared" | "inferred"
+	Resolution Resolution `json:"resolution"`
+	Confidence string     `json:"confidence,omitempty"` // mention のみ: high | medium
+	Location   *Location  `json:"location,omitempty"`
+}
+
 // IndexSnapshot は確定した解析結果。生成後は読み取り専用として扱い、CLI・エクスポート・GUI が共有する。
 type IndexSnapshot struct {
 	SchemaVersion int          `json:"schemaVersion"`
 	Skills        []Skill      `json:"skills"`
+	Edges         []Edge       `json:"edges"`
 	Diagnostics   []Diagnostic `json:"diagnostics"`
 }

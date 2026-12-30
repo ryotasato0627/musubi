@@ -49,6 +49,9 @@ type Result struct {
 	Root string
 	// SkillFile は SKILL の本体ファイル名（Options.SkillFile）。
 	SkillFile string
+	// Repo はリポジトリのルート（.git を持つ最も近い祖先。無ければ探索ルート。ADR-0016）の、探索ルートからの相対パス
+	// （/ 区切り）。"." か "../.." のように `..` だけからなる。
+	Repo string
 	// SkillDirs は SKILL のディレクトリ（<root>/<name>）。ルートからの相対パス（/ 区切り）の昇順。
 	SkillDirs []string
 	// Misplaced は標準配置外の SKILL ファイル（ルート直下、または 2 階層以上の深さ）。
@@ -97,7 +100,7 @@ type Duplicate struct {
 // 絶対パスを得られないなど、探索を始められないときだけエラーを返す。
 func Scan(root string, opts Options) (Result, error) {
 	root = filepath.Clean(root)
-	res := Result{Root: root, SkillFile: opts.SkillFile, SkillDirs: []string{}, Misplaced: []string{}, Errors: []ScanError{}, Links: []Link{}, Duplicates: []Duplicate{}}
+	res := Result{Root: root, SkillFile: opts.SkillFile, Repo: ".", SkillDirs: []string{}, Misplaced: []string{}, Errors: []ScanError{}, Links: []Link{}, Duplicates: []Duplicate{}}
 
 	info, err := os.Stat(root)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -126,6 +129,9 @@ func Scan(root string, opts Options) (Result, error) {
 		base = abs
 	} else if err != nil {
 		return res, err
+	}
+	if rel, err := filepath.Rel(abs, base); err == nil {
+		res.Repo = filepath.ToSlash(rel)
 	}
 
 	w := walker{opts: opts, res: &res, absRoot: abs, repo: realPath(base), allowed: allowedTargets(base, opts.AllowedTargets)}

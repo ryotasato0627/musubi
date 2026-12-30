@@ -51,6 +51,33 @@ func tempIndex(t *testing.T, files map[string]string) (*index.Index, string) {
 	return index.Build(res), filepath.ToSlash(root)
 }
 
+// repoIndex は一時ディレクトリを小さなリポジトリにして走査し、Index とリポジトリのルート（/ 区切り）を返す。
+// files はリポジトリのルートからの相対パスと内容。探索ルートは <repo>/.claude/skills。
+// withGit なら <repo>/.git を作る（無ければ探索ルートがリポジトリの範囲になる。ADR-0016）。
+func repoIndex(t *testing.T, withGit bool, files map[string]string) (*index.Index, string) {
+	t.Helper()
+	repo := t.TempDir()
+	if withGit {
+		if err := os.Mkdir(filepath.Join(repo, ".git"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for rel, src := range files {
+		f := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := scanner.Scan(filepath.Join(repo, ".claude", "skills"), scanner.Options{SkillFile: "SKILL.md"})
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	return index.Build(res), filepath.ToSlash(repo)
+}
+
 // skillMD は name と description を持つ SKILL.md の内容を返す。
 func skillMD(name, description string) string {
 	return "---\nname: " + name + "\ndescription: " + description + "\n---\n# body\n"

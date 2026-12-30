@@ -12,8 +12,9 @@ import (
 const fixture = "../../../testdata/links-e007/.claude/skills"
 
 // F-04: design.md 3 章の正規化の 5 手順と分類表。alpha の SKILL ファイルからのリンクとして解決する。
+// リポジトリのルートは探索ルートと同じとする（.git が無いとき）。探索ルートの外はリポジトリの外になる。
 func TestF04_Resolve(t *testing.T) {
-	r := New(fixture, []string{"alpha", "beta"})
+	r := New(fixture, ".", []string{"alpha", "beta"})
 	in := func(p string) string { return fixture + "/" + p }
 	tests := []struct {
 		name string
@@ -50,8 +51,8 @@ func TestF04_Resolve(t *testing.T) {
 		{"step4 no skill", "../shared/notes.md", Result{Class: ClassNoSkill, Path: in("shared/notes.md"), Exists: true}},
 		{"step4 no skill missing", "../shared/missing.md", Result{Class: ClassNoSkill, Path: in("shared/missing.md")}},
 		{"step4 root itself", "..", Result{Class: ClassNoSkill, Path: fixture, Exists: true}},
-		{"step4 outside root", "../../x.md", Result{Class: ClassOutsideRoot, Path: "../x.md"}},
-		{"step4 far outside root", "../../../../outside-missing.md", Result{Class: ClassOutsideRoot, Path: "../../../outside-missing.md"}},
+		{"step4 outside root", "../../x.md", Result{Class: ClassOutsideRepo, Path: "../x.md"}},
+		{"step4 far outside root", "../../../../outside-missing.md", Result{Class: ClassOutsideRepo, Path: "../../../outside-missing.md"}},
 		{"step4 absolute", "/etc/../etc/hosts", Result{Class: ClassAbsolute, Path: "/etc/hosts"}},
 		{"step4 absolute backslash", `\\server\share`, Result{Class: ClassAbsolute, Path: `\\server\share`}},
 		{"step4 windows drive", "C:/x.md", Result{Class: ClassAbsolute, Path: "C:/x.md"}},
@@ -75,11 +76,37 @@ func TestF04_Resolve(t *testing.T) {
 	}
 }
 
-// F-04: Checked は探索ルートの中を指す分類だけ。
+// F-04: 探索ルートの外でも、リポジトリの範囲（testdata/links-e007）の中なら存在を確かめる。
+// リポジトリの外に出る相対パスは確かめない（design.md 3 章）。
+func TestF04_Resolve_RepoRange(t *testing.T) {
+	r := New(fixture, "../..", []string{"alpha", "beta"})
+	repo := "../../../testdata/links-e007"
+	tests := []struct {
+		name string
+		dest string
+		want Result
+	}{
+		{"in repo exists", "../../../README.md", Result{Class: ClassInRepo, Path: repo + "/README.md", Exists: true}},
+		{"in repo missing", "../../../missing.md", Result{Class: ClassInRepo, Path: repo + "/missing.md"}},
+		{"in repo case", "../../../readme.md", Result{Class: ClassInRepo, Path: repo + "/readme.md", CaseMismatch: repo + "/README.md"}},
+		{"repo root itself", "../../..", Result{Class: ClassInRepo, Path: repo, Exists: true}},
+		{"outside repo", "../../../../x.md", Result{Class: ClassOutsideRepo, Path: "../../../x.md"}},
+		{"inside root is unchanged", "../shared/notes.md", Result{Class: ClassNoSkill, Path: fixture + "/shared/notes.md", Exists: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := r.Resolve("alpha", "alpha", tt.dest); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Resolve(%q) =\n%+v\nwant\n%+v", tt.dest, got, tt.want)
+			}
+		})
+	}
+}
+
+// F-04: Checked はリポジトリの中を指す相対パスの分類だけ。
 func TestF04_ClassChecked(t *testing.T) {
 	for c, want := range map[Class]bool{
-		ClassExternal: false, ClassAnchor: false, ClassOutsideRoot: false, ClassAbsolute: false,
-		ClassSelf: true, ClassOtherSkill: true, ClassNoSkill: true,
+		ClassExternal: false, ClassAnchor: false, ClassOutsideRepo: false, ClassAbsolute: false,
+		ClassSelf: true, ClassOtherSkill: true, ClassNoSkill: true, ClassInRepo: true,
 	} {
 		if got := c.Checked(); got != want {
 			t.Errorf("%s.Checked() = %v, want %v", c, got, want)
@@ -97,7 +124,7 @@ func TestE007_Resolve_BrokenSymlink(t *testing.T) {
 		t.Skipf("シンボリックリンクを作れない環境: %v", err)
 	}
 	r := filepath.ToSlash(root)
-	got := New(r, []string{"a"}).Resolve("a", "a", "broken.md")
+	got := New(r, ".", []string{"a"}).Resolve("a", "a", "broken.md")
 	want := Result{Class: ClassSelf, Path: r + "/a/broken.md", Skill: "a"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Resolve = %+v, want %+v", got, want)
@@ -119,7 +146,7 @@ func TestE008_Resolve_Unreadable(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
 	r := filepath.ToSlash(root)
-	got := New(r, []string{"a"}).Resolve("a", "a", "locked/x.md")
+	got := New(r, ".", []string{"a"}).Resolve("a", "a", "locked/x.md")
 	if got.Exists || got.Err == nil || got.Err.Path != r+"/a/locked" {
 		t.Errorf("Resolve = %+v, want Err for %s/a/locked", got, r)
 	}

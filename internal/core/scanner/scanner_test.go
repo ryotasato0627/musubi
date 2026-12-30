@@ -96,6 +96,10 @@ func TestF01_Scan_InfoExclude(t *testing.T) {
 	if want := []string{"kept", "restored"}; !slices.Equal(got.SkillDirs, want) {
 		t.Errorf("SkillDirs = %q, want %q", got.SkillDirs, want)
 	}
+	// W004: リポジトリの範囲は .git を持つ最も近い祖先（ADR-0016）。探索ルートからの相対で持つ。
+	if got.Repo != "../.." {
+		t.Errorf("Repo = %q, want %q", got.Repo, "../..")
+	}
 
 	got, err = Scan(root, Options{SkillFile: skillFile, NoIgnore: true})
 	if err != nil {
@@ -119,6 +123,10 @@ func TestF01_Scan_WithoutRepository(t *testing.T) {
 	}
 	if want := []string{"final"}; !slices.Equal(got.SkillDirs, want) {
 		t.Errorf("SkillDirs = %q, want %q", got.SkillDirs, want)
+	}
+	// W004: .git が無ければ探索ルートをリポジトリの範囲とする。
+	if got.Repo != "." {
+		t.Errorf("Repo = %q, want %q", got.Repo, ".")
 	}
 }
 

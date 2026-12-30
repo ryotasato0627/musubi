@@ -46,7 +46,7 @@ func TestF04_Run_DeterministicOrder(t *testing.T) {
 func TestF04_Snapshot_NoDiagnostics(t *testing.T) {
 	skills := []index.Skill{{ID: "r/a", Name: "a", Dir: "r/a", Root: "r"}}
 	got := snapshot(&index.Index{Root: "r", Skills: skills}, []Rule{{ID: "W001", Severity: index.SeverityWarn, Check: fixed()}}, Options{})
-	want := index.IndexSnapshot{SchemaVersion: index.SchemaVersion, Skills: skills, Diagnostics: []index.Diagnostic{}}
+	want := index.IndexSnapshot{SchemaVersion: index.SchemaVersion, Skills: skills, Edges: []index.Edge{}, Diagnostics: []index.Diagnostic{}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("snapshot = %+v, want %+v", got, want)
 	}

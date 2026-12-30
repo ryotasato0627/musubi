@@ -12,7 +12,7 @@ import (
 )
 
 // E007: 探索ルートの中を指すリンクで、リンク先が無いもの・大文字小文字だけが違うものに出る。
-// 外部 URL・アンカー・コード・HTML コメント・探索ルートの外・絶対パスには出ない（testdata/links-e007）。
+// 外部 URL・アンカー・コード・HTML コメント・存在するリポジトリ内のファイル・絶対パスには出ない（testdata/links-e007）。
 func TestE007_Links(t *testing.T) {
 	root := fixtureRoot("links-e007")
 	file := root + "/alpha/SKILL.md"
@@ -33,6 +33,27 @@ func TestE007_Links(t *testing.T) {
 	}
 	if got := diagnosticsOf(scanFixture(t, "links-e007"), "E007"); !reflect.DeepEqual(got, want) {
 		t.Errorf("E007 =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// E007: 探索ルートの外でも、リポジトリの中を指すリンクは存在を確かめる。リポジトリの外は確かめない。
+// .git が無ければ探索ルートの外はリポジトリの外になる（design.md 3 章、ADR-0016）。
+func TestE007_RepoRange(t *testing.T) {
+	files := map[string]string{
+		"README.md": "# repo\n",
+		".claude/skills/a/SKILL.md": skillMD("a", "d") +
+			"[readme](../../../README.md) [missing](../../../MISSING.md) [outside](../../../../outside.md)\n",
+	}
+	idx, repo := repoIndex(t, true, files)
+	want := []index.Diagnostic{{RuleID: "E007", Severity: index.SeverityError, SkillID: repo + "/.claude/skills/a",
+		Message:  "リンク先のファイルがありません（../../../MISSING.md）",
+		Location: &index.Location{File: repo + "/.claude/skills/a/SKILL.md", Line: 6, Column: 30}}}
+	if got := diagnosticsOf(idx, "E007"); !reflect.DeepEqual(got, want) {
+		t.Errorf("E007 =\n%+v\nwant\n%+v", got, want)
+	}
+	idx, _ = repoIndex(t, false, files)
+	if got := diagnosticsOf(idx, "E007"); len(got) != 0 {
+		t.Errorf("E007 (without .git) = %+v, want none", got)
 	}
 }
 

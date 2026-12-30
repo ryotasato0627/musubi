@@ -6,7 +6,7 @@ stdout -count=1 '^error +E007 +alpha +リンク先のファイルがありませ
 stdout -count=1 'リンク先のファイルがありません（references/Checklist\.md。大文字小文字が実ファイル名 .*references[/\\]checklist\.md と一致しません）'
 ! stdout 'https://example.com'
 ! stdout 'code-missing'
-stdout '^2 errors, 0 warnings$'
+stdout '^2 errors, 1 warning$'
 ! stderr .
 
 -- .claude/skills/alpha/SKILL.md --
