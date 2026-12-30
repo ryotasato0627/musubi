@@ -29,7 +29,7 @@ model: claude-sonnet-5-5
 
 呼び出し元（`dev-cycle` Skill）がモードと作業ディレクトリを指定する。指定が無ければ通常モード（`pr-review` Skill の出力だけを返す）。
 
-**このエージェントはファイルを書かない。** `ac.md` と `review-<N>.md` の内容は Output として返し、呼び出し元が保存する。Output は次の 2 節に分ける。
+**このエージェントはファイルを書かない。** リポジトリの中を書き換えるコマンドは hook（`.claude/hooks/guard-reviewer.py`）が止める。検証用のファイルが要るときは `mktemp -d` で外に作る。 `ac.md` と `review-<N>.md` の内容は Output として返し、呼び出し元が保存する。Output は次の 2 節に分ける。
 
 ```markdown
 <!-- review -->
