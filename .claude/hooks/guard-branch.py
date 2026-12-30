@@ -3,74 +3,46 @@
 
 .claude/rules/git-workflow.md の「main / develop に直接コミット・push しない。force push しない」を機械的に守らせる。
 """
-import json
-import os
-import re
 import subprocess
 import sys
+
+sys.dont_write_bytecode = True
+import hookio  # noqa: E402
+import shellcmd  # noqa: E402
 
 PROTECTED = {"main", "develop"}
 
 
-def deny(reason: str) -> None:
-    print(json.dumps({
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason,
-        }
-    }))
-    sys.exit(0)
-
-
-def current_branch(cwd: str) -> str:
+def current_branch(cwd):
     try:
-        out = subprocess.run(
-            ["git", "branch", "--show-current"],
-            cwd=cwd or None, capture_output=True, text=True, timeout=5,
-        )
+        out = subprocess.run(["git", "branch", "--show-current"],
+                             cwd=cwd or None, capture_output=True, text=True, timeout=5)
         return out.stdout.strip()
-    except Exception:
+    except (OSError, ValueError, subprocess.SubprocessError):
         return ""
 
 
-def main() -> None:
-    try:
-        data = json.load(sys.stdin)
-    except Exception:
-        return
-    cmd = (data.get("tool_input") or {}).get("command") or ""
-    cwd = data.get("cwd") or ""
-
-    # コマンドを ; && || | で分けて、git commit / git push を含む部分だけ見る
-    for part in re.split(r"&&|\|\||;|\|", cmd):
-        tokens = part.strip().split()
-        if len(tokens) >= 2 and tokens[0] == "cd":
-            cwd = os.path.join(cwd, os.path.expanduser(tokens[1]))
+def main():
+    data = hookio.read()
+    command = (data.get("tool_input") or {}).get("command") or ""
+    for cmd in shellcmd.parse(command, data.get("cwd") or ""):
+        call = shellcmd.git_call(cmd)
+        if not call:
             continue
-        if len(tokens) < 2 or tokens[0] != "git":
-            continue
-        # git -C <dir> などのオプションを読み飛ばす
-        i = 1
-        while i < len(tokens) and tokens[i].startswith("-"):
-            if tokens[i] == "-C" and i + 1 < len(tokens):
-                cwd = os.path.join(cwd, os.path.expanduser(tokens[i + 1]))
-            i += 2 if tokens[i] in ("-C", "-c") else 1
-        if i >= len(tokens):
-            continue
-        sub, args = tokens[i], tokens[i + 1:]
-
+        sub, args, cwd = call
         if sub == "push":
-            if any(a in ("-f", "--force") or a.startswith("--force") or a.startswith("+") for a in args):
-                deny("force push は禁止です（.claude/rules/git-workflow.md）")
-            targets = [a.split(":")[-1] for a in args if not a.startswith("-")][1:]
-            if any(t in PROTECTED or t in {f"refs/heads/{p}" for p in PROTECTED} for t in targets):
-                deny("main / develop への直接 push は禁止です。feature/* から PR を作ってください（.claude/rules/git-workflow.md）")
-            if not targets and current_branch(cwd) in PROTECTED:
-                deny(f"{current_branch(cwd)} ブランチからの push は禁止です（.claude/rules/git-workflow.md）")
-
-        if sub in ("commit", "merge", "cherry-pick", "revert") and current_branch(cwd) in PROTECTED:
-            deny(f"{current_branch(cwd)} ブランチへの直接 {sub} は禁止です。develop から feature/* を切ってください（.claude/rules/git-workflow.md）")
+            if any(a == "-f" or a.startswith(("--force", "+")) for a in args):
+                hookio.deny("force push は禁止です（.claude/rules/git-workflow.md）。コンフリクトはマージ先を取り込んで解消してください")
+            targets = [a.split(":")[-1].removeprefix("refs/heads/") for a in args if not a.startswith("-")][1:]
+            if PROTECTED & set(targets):
+                hookio.deny("main / develop への直接 push は禁止です。feature/* から PR を作ってください（.claude/rules/git-workflow.md）")
+            branch = current_branch(cwd)
+            if branch in PROTECTED and (not targets or "HEAD" in targets):
+                hookio.deny(f"{branch} ブランチからの push は禁止です（.claude/rules/git-workflow.md）")
+        elif sub in ("commit", "merge", "cherry-pick", "revert"):
+            branch = current_branch(cwd)
+            if branch in PROTECTED:
+                hookio.deny(f"{branch} ブランチへの直接 {sub} は禁止です。develop から feature/* を切ってください（.claude/rules/git-workflow.md）")
 
 
 if __name__ == "__main__":

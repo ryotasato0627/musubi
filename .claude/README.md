@@ -56,6 +56,20 @@ musubi は、計画の承認と PR のレビューだけを人間が行い、そ
 | [project.md](rules/project.md)、[git-workflow.md](rules/git-workflow.md) | 常に |
 | [architecture.md](rules/architecture.md)、[cli.md](rules/cli.md)、[lint-rules.md](rules/lint-rules.md)、[output-schema.md](rules/output-schema.md)、[gui-server.md](rules/gui-server.md)、[testing.md](rules/testing.md)、[docs.md](rules/docs.md) | 各ファイル先頭の `paths` に当てはまるファイルを触るとき |
 
+### hook
+
+どれも Bash の実行前に動き、止めるときは理由と直し方を Claude に返す。人間が端末で打つコマンドには効かない。
+
+| hook | 止めるもの |
+| --- | --- |
+| [guard-branch.py](hooks/guard-branch.py) | `main` / `develop` への直接コミット・push、force push |
+| [verify-before-commit.py](hooks/verify-before-commit.py) | 検証コマンド（build・vet・golangci-lint・test）が失敗する状態での commit・push |
+| [guard-reviewer.py](hooks/guard-reviewer.py) | reviewer によるリポジトリ内の書き換え |
+
+`shellcmd.py`（コマンドの読み取り）と `hookio.py`（入出力）は共通の部品。うっかりを止めるためのもので、スクリプトを経由した操作までは防げない。
+
+hook を変えたらテストを実行する：`python3 -B -m unittest discover -s .claude/hooks/tests`
+
 ## 保守するときの注意
 
 - 同じ内容を複数の場所に書かない。検証コマンドは `rules/git-workflow.md`、ADR の状態の決め方は `skills/adr-writer/SKILL.md` が正で、他は参照する

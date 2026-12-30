@@ -34,4 +34,5 @@ go test ./...
 ```
 
 - `golangci-lint` は必須。設定は `.golangci.yml` に置く（無ければ最初の実装 PR で追加する）
+- `git commit` / `git push` の直前に、hook（`.claude/hooks/verify-before-commit.py`）が同じ 4 つを同時に実行し、失敗したら止めて出力を返す。コマンドを変えるときは hook の `CHECKS` も直す。hook が見るのはコマンドを実行する前の作業ツリーなので、ファイルの編集とコミットを 1 つのコマンドにまとめない
 - 失敗したままコミット・push しない。実行できなかった場合は、成功と報告せず理由を書く

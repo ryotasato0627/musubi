@@ -111,6 +111,19 @@
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-branch.py\"",
             "timeout": 10,
             "statusMessage": "ブランチ保護を確認中"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-reviewer.py\"",
+            "timeout": 10,
+            "statusMessage": "reviewer の書き込みを確認中"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-before-commit.py\"",
+            "timeout": 300,
+            "onFailure": "block",
+            "statusMessage": "コミット・push 前の検証を実行中（build・vet・lint・test）"
           }
         ]
       }
