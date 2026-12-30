@@ -3,6 +3,7 @@ package index
 import (
 	"bytes"
 	"errors"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -35,8 +36,19 @@ type Index struct {
 	// Declarations は依存宣言の要素（F-06。E003・W005 と依存エッジの元）。SkillID の昇順、同じ SKILL では書かれた順。
 	// 空の要素と、同じキーの中で 2 回目以降に出てくる名前は含めない（どちらも E009 で報告する）。名前は解決しない。
 	Declarations []Declaration
-	// References は SKILL ファイルの本文のリンクと、その解決結果（F-04。E007 の元）。SkillID の昇順、同じ SKILL では書かれた順。
+	// Documents は本文のリンクを調べたファイル（SKILL ファイルと、そこからリンクでたどれる同じ SKILL 内の .md。W002 の元）。
+	// SkillID の昇順、同じ SKILL では SKILL ファイルを先頭に、たどった順（幅優先）。
+	Documents []Document
+	// References は Documents の本文のリンクと、その解決結果（F-04。E007・W004 の元）。SkillID の昇順、
+	// 同じ SKILL では Documents の順、同じファイルでは書かれた順。
 	References []Reference
+}
+
+// Document は本文のリンクを調べたファイル 1 つ。
+type Document struct {
+	SkillID string
+	// File はファイルのパス（探索ルートを含む、/ 区切り）。
+	File string
 }
 
 // Reference は本文のリンク 1 つと、Path Resolver による解決結果（design.md 3 章）。
@@ -123,6 +135,7 @@ func Build(scan scanner.Result) *Index {
 		Duplicates:   make([]Duplicate, 0, len(scan.Duplicates)),
 		Frontmatters: make([]Frontmatter, 0, len(scan.SkillDirs)),
 		Declarations: []Declaration{},
+		Documents:    []Document{},
 		References:   []Reference{},
 	}
 	res := resolver.New(root, scan.Repo, scan.SkillDirs)
@@ -150,15 +163,8 @@ func Build(scan scanner.Result) *Index {
 		if fm.Err == nil {
 			idx.Declarations = append(idx.Declarations, declarations(fm)...)
 		}
-		for _, l := range parser.ParseLinks(src) {
-			r := Reference{SkillID: id, File: fm.File, Dest: l.Dest, Pos: l.Pos, Target: res.Resolve(dir, dir, l.Dest)}
-			idx.References = append(idx.References, r)
-			// 存在を確かめる途中で読めなかったディレクトリは探索エラー（E008）として 1 回だけ記録する
-			if e := r.Target.Err; e != nil && !readErrs[e.Path] {
-				readErrs[e.Path] = true
-				idx.ScanErrors = append(idx.ScanErrors, ScanError{File: e.Path, Kind: scanner.ErrUnreadable, Err: e.Err})
-			}
-		}
+		b := linkWalker{idx: idx, res: res, root: root, scanRoot: scan.Root, skill: dir, readErrs: readErrs}
+		b.walk(id, path.Join(dir, scan.SkillFile), src)
 	}
 	for _, f := range scan.Misplaced {
 		idx.Misplaced = append(idx.Misplaced, path.Join(root, f))
@@ -176,6 +182,92 @@ func Build(scan scanner.Result) *Index {
 		idx.Duplicates = append(idx.Duplicates, Duplicate{Path: path.Join(root, d.Rel), Of: path.Join(root, d.Of)})
 	}
 	return idx
+}
+
+// linkWalker は SKILL 1 つの本文のリンクを、SKILL ファイルから同じ SKILL 内の .md へたどって集める（design.md 3 章）。
+type linkWalker struct {
+	idx      *Index
+	res      *resolver.Resolver
+	root     string // 探索ルート（/ 区切り）
+	scanRoot string // 探索ルート（OS のパス）
+	skill    string // SKILL のディレクトリ（探索ルートからの相対）
+	readErrs map[string]bool
+}
+
+// walk は SKILL ファイル（探索ルートからの相対 rel、内容 src）から幅優先でリンクをたどる。
+// たどるのは、同じ SKILL の中にあって存在する .md のうち、SKILL の中でシンボリックリンクを経由しない通常のファイルだけ。
+// 循環していても 1 ファイル 1 回だけ読む。読めなかったファイルは探索エラー（E008）として記録し、続ける。
+func (w *linkWalker) walk(id, rel string, src []byte) {
+	seen := map[string]bool{rel: true}
+	queue := []string{rel}
+	for len(queue) > 0 {
+		rel, queue = queue[0], queue[1:]
+		file := path.Join(w.root, rel)
+		if src == nil {
+			var err error
+			src, err = os.ReadFile(filepath.Join(w.scanRoot, filepath.FromSlash(rel)))
+			if err != nil {
+				w.recordErr(file, err)
+				continue
+			}
+		}
+		w.idx.Documents = append(w.idx.Documents, Document{SkillID: id, File: file})
+		for _, l := range parser.ParseLinks(src) {
+			r := Reference{SkillID: id, File: file, Dest: l.Dest, Pos: l.Pos, Target: w.res.Resolve(w.skill, path.Dir(rel), l.Dest)}
+			w.idx.References = append(w.idx.References, r)
+			// 存在を確かめる途中で読めなかったディレクトリは探索エラー（E008）として 1 回だけ記録する
+			if e := r.Target.Err; e != nil {
+				w.recordErr(e.Path, e.Err)
+			}
+			if next, ok := w.follow(r.Target); ok && !seen[next] {
+				seen[next] = true
+				queue = append(queue, next)
+			}
+		}
+		src = nil
+	}
+}
+
+// follow は、リンク先 t をたどるときに、その探索ルートからの相対パスを返す。
+func (w *linkWalker) follow(t resolver.Result) (string, bool) {
+	if t.Class != resolver.ClassSelf || !t.Exists || path.Ext(t.Path) != ".md" {
+		return "", false
+	}
+	rel := t.Path
+	if w.root != "." {
+		rel = strings.TrimPrefix(t.Path, strings.TrimSuffix(w.root, "/")+"/")
+	}
+	inner := strings.TrimPrefix(rel, w.skill+"/")
+	if inner == rel || !plainFile(filepath.Join(w.scanRoot, filepath.FromSlash(w.skill)), inner) {
+		return "", false
+	}
+	return rel, true
+}
+
+func (w *linkWalker) recordErr(p string, err error) {
+	if w.readErrs[p] {
+		return
+	}
+	w.readErrs[p] = true
+	w.idx.ScanErrors = append(w.idx.ScanErrors, ScanError{File: p, Kind: scanner.ErrUnreadable, Err: err})
+}
+
+// plainFile は SKILL のディレクトリ dir の中の inner（/ 区切り）が、シンボリックリンクを経由しない通常のファイルかを返す
+// （SKILL の中のシンボリックリンクはたどらない。design.md 2 章）。
+func plainFile(dir, inner string) bool {
+	p := dir
+	names := strings.Split(inner, "/")
+	for i, name := range names {
+		p = filepath.Join(p, name)
+		fi, err := os.Lstat(p)
+		if err != nil || fi.Mode()&fs.ModeSymlink != 0 {
+			return false
+		}
+		if i == len(names)-1 {
+			return fi.Mode().IsRegular()
+		}
+	}
+	return false
 }
 
 // declarations は frontmatter の依存宣言を要素ごとに並べる。空の要素と、同じキーの中の重複は除く。
