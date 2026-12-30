@@ -25,6 +25,22 @@ type ReferenceResult struct {
 	// Edges は他の SKILL のファイルへの参照から作る file-ref エッジ。同じ SKILL の組は 1 本にまとめ、
 	// 位置は最初に書かれた参照にする。FromID・相手の ID の昇順。
 	Edges []index.Edge
+	// Chains は SKILL ファイルから 2 段以上の .md（W002 の元）。SKILL の昇順、同じ SKILL では SKILL ファイルからの
+	// 段数の昇順、同じ段数では最短の経路で見つかった順。
+	Chains []Chain
+}
+
+// Chain は SKILL ファイルから最短で 2 段以上のリンクをたどって届く .md 1 つ。
+type Chain struct {
+	SkillID string
+	// File は届いた .md（探索ルートを含む、/ 区切り）。
+	File string
+	// Depth は SKILL ファイルからの最短の段数（2 以上）。
+	Depth int
+	// Via は最短の経路で File に最初に届くリンク（W002 の位置）。
+	Via index.Reference
+	// Path は SKILL ファイルから File までの最短の経路（両端を含む）。
+	Path []string
 }
 
 // References は ReferenceAnalyzer（design.md 1 章）。Path Resolver の分類から、自分の SKILL の外を指す参照
@@ -35,7 +51,7 @@ func References(idx *index.Index) ReferenceResult {
 	for _, s := range idx.Skills {
 		names[s.ID] = s.Name
 	}
-	res := ReferenceResult{Crossings: []Crossing{}, Edges: []index.Edge{}}
+	res := ReferenceResult{Crossings: []Crossing{}, Edges: []index.Edge{}, Chains: chains(idx)}
 	seen := map[[2]string]bool{}
 	for _, r := range idx.References {
 		if !crosses(r.Target.Class) {
@@ -74,4 +90,58 @@ func crosses(c resolver.Class) bool {
 	default:
 		return false
 	}
+}
+
+// chains は SKILL ごとに、SKILL ファイルから Documents（読んだ .md）だけを通って幅優先でたどり、最短の段数が 2 以上の
+// .md を返す（requirements.md 7 章の W002）。SKILL ファイルが直接リンクする .md は、他の .md からもリンクされていても 1 段とする。
+func chains(idx *index.Index) []Chain {
+	docs := map[string]bool{}
+	var starts []index.Document // SKILL ごとの最初の Document（SKILL ファイル）
+	for _, d := range idx.Documents {
+		docs[d.File] = true
+		if len(starts) == 0 || starts[len(starts)-1].SkillID != d.SkillID {
+			starts = append(starts, d)
+		}
+	}
+	links := map[string][]index.Reference{} // リンクを書いたファイル → 書かれた順のリンク
+	for _, r := range idx.References {
+		links[r.File] = append(links[r.File], r)
+	}
+	cs := []Chain{}
+	for _, start := range starts {
+		depth := map[string]int{start.File: 0}
+		parent := map[string]string{}
+		queue := []string{start.File}
+		for len(queue) > 0 {
+			file := queue[0]
+			queue = queue[1:]
+			for _, r := range links[file] {
+				next := r.Target.Path
+				if r.Target.Class != resolver.ClassSelf || !docs[next] {
+					continue
+				}
+				if _, seen := depth[next]; seen {
+					continue
+				}
+				depth[next] = depth[file] + 1
+				parent[next] = file
+				queue = append(queue, next)
+				if depth[next] >= 2 {
+					cs = append(cs, Chain{SkillID: start.SkillID, File: next, Depth: depth[next], Via: r, Path: route(parent, start.File, next)})
+				}
+			}
+		}
+	}
+	return cs
+}
+
+// route は parent をさかのぼり、from から to までの経路を返す。
+func route(parent map[string]string, from, to string) []string {
+	p := []string{to}
+	for f := to; f != from; {
+		f = parent[f]
+		p = append(p, f)
+	}
+	slices.Reverse(p)
+	return p
 }
