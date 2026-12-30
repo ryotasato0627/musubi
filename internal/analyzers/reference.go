@@ -28,6 +28,8 @@ type ReferenceResult struct {
 	// Chains は SKILL ファイルから 2 段以上の .md（W002 の元）。SKILL の昇順、同じ SKILL では SKILL ファイルからの
 	// 段数の昇順、同じ段数では最短の経路で見つかった順。
 	Chains []Chain
+	// Unreferenced は、調べたどのリンクからも参照されていない references/ のファイル（I002 の元）。idx.ReferenceFiles と同じ順。
+	Unreferenced []index.ReferenceFile
 }
 
 // Chain は SKILL ファイルから最短で 2 段以上のリンクをたどって届く .md 1 つ。
@@ -51,7 +53,7 @@ func References(idx *index.Index) ReferenceResult {
 	for _, s := range idx.Skills {
 		names[s.ID] = s.Name
 	}
-	res := ReferenceResult{Crossings: []Crossing{}, Edges: []index.Edge{}, Chains: chains(idx)}
+	res := ReferenceResult{Crossings: []Crossing{}, Edges: []index.Edge{}, Chains: chains(idx), Unreferenced: unreferenced(idx)}
 	seen := map[[2]string]bool{}
 	for _, r := range idx.References {
 		if !crosses(r.Target.Class) {
@@ -144,4 +146,37 @@ func route(parent map[string]string, from, to string) []string {
 	}
 	slices.Reverse(p)
 	return p
+}
+
+// unreferenced は idx.ReferenceFiles のうち、idx.References のどのリンク（他の SKILL からのものを含む）からも
+// 参照されていないものを返す（requirements.md 7 章の I002）。存在するディレクトリへのリンクがあれば、その中のファイルは
+// すべて参照されているとみなす。リンク先が存在しない（大文字小文字だけが違うものを含む）リンクは参照とみなさない。
+func unreferenced(idx *index.Index) []index.ReferenceFile {
+	targets := map[string]bool{}
+	for _, r := range idx.References {
+		if r.Target.Exists {
+			targets[r.Target.Path] = true
+		}
+	}
+	out := []index.ReferenceFile{}
+	for _, f := range idx.ReferenceFiles {
+		if !referenced(targets, f.File) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// referenced は file 自身か、その祖先のディレクトリが targets に入っていることを表す。
+func referenced(targets map[string]bool, file string) bool {
+	for p := file; ; {
+		if targets[p] {
+			return true
+		}
+		parent := path.Dir(p)
+		if parent == p || parent == "." {
+			return false
+		}
+		p = parent
+	}
 }

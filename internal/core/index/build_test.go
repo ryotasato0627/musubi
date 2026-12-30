@@ -46,7 +46,8 @@ func TestF01_Build(t *testing.T) {
 			{Rel: "beta", Target: filepath.Join(string(filepath.Separator)+"shared", "beta"), OutsideRepo: true, Allowed: true},
 			{Rel: "gamma", Target: filepath.Join(string(filepath.Separator)+"repo", "alpha")},
 		},
-		Duplicates: []scanner.Duplicate{{Rel: "gamma", Of: "alpha"}},
+		Duplicates:     []scanner.Duplicate{{Rel: "gamma", Of: "alpha"}},
+		ReferenceFiles: []string{"alpha/references/x.md"},
 	}
 	got := Build(scan)
 	str := func(text string, line, col int) *parser.Value {
@@ -65,10 +66,11 @@ func TestF01_Build(t *testing.T) {
 			{Path: r + "/beta", Target: "/shared/beta", OutsideRepo: true, Allowed: true},
 			{Path: r + "/gamma", Target: "/repo/alpha"},
 		},
-		Duplicates:   []Duplicate{{Path: r + "/gamma", Of: r + "/alpha"}},
-		Declarations: []Declaration{},
-		Documents:    []Document{{SkillID: r + "/alpha", File: r + "/alpha/SKILL.md"}, {SkillID: r + "/beta", File: r + "/beta/SKILL.md"}},
-		References:   []Reference{},
+		Duplicates:     []Duplicate{{Path: r + "/gamma", Of: r + "/alpha"}},
+		Declarations:   []Declaration{},
+		Documents:      []Document{{SkillID: r + "/alpha", File: r + "/alpha/SKILL.md"}, {SkillID: r + "/beta", File: r + "/beta/SKILL.md"}},
+		References:     []Reference{},
+		ReferenceFiles: []ReferenceFile{{SkillID: r + "/alpha", File: r + "/alpha/references/x.md"}},
 		Frontmatters: []Frontmatter{
 			{SkillID: r + "/alpha", File: r + "/alpha/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("alpha", 2, 7), Description: str("a", 3, 14), Keys: keys}},
 			{SkillID: r + "/beta", File: r + "/beta/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("beta", 2, 7), Description: str("b", 3, 14), Keys: keys}},

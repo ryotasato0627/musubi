@@ -42,6 +42,15 @@ type Index struct {
 	// References は Documents の本文のリンクと、その解決結果（F-04。E007・W004 の元）。SkillID の昇順、
 	// 同じ SKILL では Documents の順、同じファイルでは書かれた順。
 	References []Reference
+	// ReferenceFiles は各 SKILL の references/ 以下の通常のファイル（I002 の元）。File の昇順。
+	ReferenceFiles []ReferenceFile
+}
+
+// ReferenceFile は SKILL の references/ 以下にあるファイル 1 つ。
+type ReferenceFile struct {
+	SkillID string
+	// File はファイルのパス（探索ルートを含む、/ 区切り）。
+	File string
 }
 
 // Document は本文のリンクを調べたファイル 1 つ。
@@ -127,16 +136,17 @@ type ScanError struct {
 func Build(scan scanner.Result) *Index {
 	root := filepath.ToSlash(scan.Root)
 	idx := &Index{
-		Root:         root,
-		Skills:       make([]Skill, 0, len(scan.SkillDirs)),
-		Misplaced:    make([]string, 0, len(scan.Misplaced)),
-		ScanErrors:   make([]ScanError, 0, len(scan.Errors)),
-		Links:        make([]Link, 0, len(scan.Links)),
-		Duplicates:   make([]Duplicate, 0, len(scan.Duplicates)),
-		Frontmatters: make([]Frontmatter, 0, len(scan.SkillDirs)),
-		Declarations: []Declaration{},
-		Documents:    []Document{},
-		References:   []Reference{},
+		Root:           root,
+		Skills:         make([]Skill, 0, len(scan.SkillDirs)),
+		Misplaced:      make([]string, 0, len(scan.Misplaced)),
+		ScanErrors:     make([]ScanError, 0, len(scan.Errors)),
+		Links:          make([]Link, 0, len(scan.Links)),
+		Duplicates:     make([]Duplicate, 0, len(scan.Duplicates)),
+		Frontmatters:   make([]Frontmatter, 0, len(scan.SkillDirs)),
+		Declarations:   []Declaration{},
+		Documents:      []Document{},
+		References:     []Reference{},
+		ReferenceFiles: make([]ReferenceFile, 0, len(scan.ReferenceFiles)),
 	}
 	res := resolver.New(root, scan.Repo, scan.SkillDirs)
 	readErrs := map[string]bool{}
@@ -165,6 +175,10 @@ func Build(scan scanner.Result) *Index {
 		}
 		b := linkWalker{idx: idx, res: res, root: root, scanRoot: scan.Root, skill: dir, readErrs: readErrs}
 		b.walk(id, path.Join(dir, scan.SkillFile), src)
+	}
+	for _, f := range scan.ReferenceFiles {
+		dir, _, _ := strings.Cut(f, "/")
+		idx.ReferenceFiles = append(idx.ReferenceFiles, ReferenceFile{SkillID: path.Join(root, dir), File: path.Join(root, f)})
 	}
 	for _, f := range scan.Misplaced {
 		idx.Misplaced = append(idx.Misplaced, path.Join(root, f))

@@ -64,7 +64,13 @@ type Result struct {
 	Links []Link
 	// Duplicates は、別の SKILL と同じ実体のため SkillDirs から除いたもの。Rel の昇順。
 	Duplicates []Duplicate
+	// ReferenceFiles は SkillDirs の各 SKILL の references/ 以下（深さは問わない）にある通常のファイル（I002 の元）。
+	// ルートからの相対パス（/ 区切り）の昇順。除外されたものとシンボリックリンクは含めず、その先もたどらない。
+	ReferenceFiles []string
 }
+
+// ReferencesDir は SKILL の中で参照用のファイルを置くディレクトリ（I002 が対象にする）。
+const ReferencesDir = "references"
 
 // Link はルート直下の SKILL へのシンボリックリンク 1 つ。
 type Link struct {
@@ -100,7 +106,7 @@ type Duplicate struct {
 // 絶対パスを得られないなど、探索を始められないときだけエラーを返す。
 func Scan(root string, opts Options) (Result, error) {
 	root = filepath.Clean(root)
-	res := Result{Root: root, SkillFile: opts.SkillFile, Repo: ".", SkillDirs: []string{}, Misplaced: []string{}, Errors: []ScanError{}, Links: []Link{}, Duplicates: []Duplicate{}}
+	res := Result{Root: root, SkillFile: opts.SkillFile, Repo: ".", SkillDirs: []string{}, Misplaced: []string{}, Errors: []ScanError{}, Links: []Link{}, Duplicates: []Duplicate{}, ReferenceFiles: []string{}}
 
 	info, err := os.Stat(root)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -141,9 +147,13 @@ func Scan(root string, opts Options) (Result, error) {
 	w.walk(root, "", w.ig)
 	slices.Sort(res.SkillDirs)
 	slices.Sort(res.Misplaced)
-	slices.SortFunc(res.Errors, func(a, b ScanError) int { return strings.Compare(a.Path, b.Path) })
 	slices.SortFunc(res.Links, func(a, b Link) int { return strings.Compare(a.Rel, b.Rel) })
 	w.dedupe()
+	for _, dir := range res.SkillDirs {
+		w.references(filepath.Join(root, filepath.FromSlash(dir), ReferencesDir), path.Join(dir, ReferencesDir), w.skillIg[dir])
+	}
+	slices.Sort(res.ReferenceFiles)
+	slices.SortFunc(res.Errors, func(a, b ScanError) int { return strings.Compare(a.Path, b.Path) })
 	return res, nil
 }
 
@@ -155,6 +165,7 @@ type walker struct {
 	repo    string   // リポジトリのルートの実体パス
 	allowed []string // 許可したリンク先の実体パス
 	links   map[string]bool
+	skillIg map[string]*ignorer // SKILL のディレクトリ → その中の除外規則（リンクの SKILL は nil）
 }
 
 // report は読み取りの失敗を記録する。
@@ -188,6 +199,10 @@ func (w *walker) walk(dir, rel string, ig *ignorer) {
 	if hasSkillFile {
 		if depth == 1 {
 			w.res.SkillDirs = append(w.res.SkillDirs, rel)
+			if w.skillIg == nil {
+				w.skillIg = map[string]*ignorer{}
+			}
+			w.skillIg[rel] = ig
 			return // SKILL の中ではさらに SKILL を探さない
 		}
 		w.res.Misplaced = append(w.res.Misplaced, path.Join(rel, w.opts.SkillFile))
@@ -210,6 +225,42 @@ func (w *walker) walk(dir, rel string, ig *ignorer) {
 			continue
 		}
 		w.walk(sub, path.Join(rel, e.Name()), ig)
+	}
+}
+
+// references は SKILL の references/ ディレクトリ dir（ルートからの相対パス rel）以下の通常のファイルを記録する。
+// dir が無い・ディレクトリでない・シンボリックリンクなら何もしない。読み取りに失敗したら記録して、その部分だけ飛ばす。
+func (w *walker) references(dir, rel string, ig *ignorer) {
+	info, err := os.Lstat(dir)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			w.report(dir, err)
+		}
+		return
+	}
+	if !info.IsDir() || ig.ignored(dir, true) {
+		return
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		w.report(dir, err)
+		return
+	}
+	if ig != nil {
+		ig = ig.enter(dir, w.report)
+	}
+	for _, e := range entries {
+		sub, subRel := filepath.Join(dir, e.Name()), path.Join(rel, e.Name())
+		switch {
+		case e.IsDir():
+			if e.Name() != ".git" && !ig.ignored(sub, true) {
+				w.references(sub, subRel, ig)
+			}
+		case e.Type().IsRegular():
+			if !ig.ignored(sub, false) {
+				w.res.ReferenceFiles = append(w.res.ReferenceFiles, subRel)
+			}
+		}
 	}
 }
 
