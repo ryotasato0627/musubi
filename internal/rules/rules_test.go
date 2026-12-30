@@ -7,8 +7,8 @@ import (
 	"github.com/ryotasato0627/musubi/internal/core/index"
 )
 
-func fixed(fs ...Finding) func(*index.Index, Options) []Finding {
-	return func(*index.Index, Options) []Finding { return fs }
+func fixed(fs ...Finding) func(Input) []Finding {
+	return func(Input) []Finding { return fs }
 }
 
 // 診断は、ルールの登録順やルールが返す順によらず、決定的な順に並ぶ（NFR-05）。
@@ -37,7 +37,7 @@ func TestF04_Run_DeterministicOrder(t *testing.T) {
 		for _, i := range order {
 			shuffled = append(shuffled, rs[i])
 		}
-		if got := run(&index.Index{}, shuffled, Options{}); !reflect.DeepEqual(got, want) {
+		if got := run(Input{Index: &index.Index{}}, shuffled); !reflect.DeepEqual(got, want) {
 			t.Errorf("order %v: run =\n%+v\nwant\n%+v", order, got, want)
 		}
 	}

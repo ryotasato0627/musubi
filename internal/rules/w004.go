@@ -14,9 +14,9 @@ func init() {
 	register(Rule{ID: "W004", Severity: index.SeverityWarn, Check: checkW004})
 }
 
-func checkW004(idx *index.Index, _ Options) []Finding {
+func checkW004(in Input) []Finding {
 	var fs []Finding
-	for _, c := range analyzers.References(idx).Crossings {
+	for _, c := range in.Analysis.References.Crossings {
 		fs = append(fs, Finding{SkillID: c.SkillID, Message: w004Message(c), Location: at(c.File, c.Pos)})
 	}
 	return fs

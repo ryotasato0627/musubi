@@ -12,13 +12,13 @@ func init() {
 	register(Rule{ID: "W007", Severity: index.SeverityWarn, Check: checkW007})
 }
 
-func checkW007(idx *index.Index, _ Options) []Finding {
-	skills := make(map[string]bool, len(idx.Skills))
-	for _, s := range idx.Skills {
+func checkW007(in Input) []Finding {
+	skills := make(map[string]bool, len(in.Index.Skills))
+	for _, s := range in.Index.Skills {
 		skills[s.ID] = true
 	}
 	fs := []Finding{}
-	for _, l := range idx.Links {
+	for _, l := range in.Index.Links {
 		if !l.OutsideRepo || l.Allowed {
 			continue
 		}

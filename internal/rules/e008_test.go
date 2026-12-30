@@ -39,7 +39,7 @@ func TestE008_ScanErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := checkE008(&index.Index{ScanErrors: tt.errs}, Options{})
+			got := checkE008(Input{Index: &index.Index{ScanErrors: tt.errs}})
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("checkE008 = %+v, want %+v", got, tt.want)
 			}

@@ -23,7 +23,15 @@ type Finding struct {
 type Rule struct {
 	ID       string         // "W006" など
 	Severity index.Severity // 既定の重大度
-	Check    func(idx *index.Index, opts Options) []Finding
+	Check    func(in Input) []Finding
+}
+
+// Input は各ルールに渡す値。索引・解析結果・設定をまとめたもので、解析は Rules の入口で 1 回だけ行い、
+// 個々のルールは解析を呼ばない（design.md 1 章）。
+type Input struct {
+	Index    *index.Index
+	Analysis analyzers.Result
+	Options  Options
 }
 
 // Options は設定（.musubi/config.toml）のうち検証ルールが使う値。CLI が設定から組み立てて渡す
@@ -62,6 +70,7 @@ func Snapshot(idx *index.Index, opts Options) index.IndexSnapshot {
 }
 
 func snapshot(idx *index.Index, rs []Rule, opts Options) index.IndexSnapshot {
+	in := Input{Index: idx, Analysis: analyzers.Analyze(idx), Options: opts}
 	skills := slices.Clone(idx.Skills)
 	if skills == nil {
 		skills = []index.Skill{}
@@ -69,16 +78,16 @@ func snapshot(idx *index.Index, rs []Rule, opts Options) index.IndexSnapshot {
 	return index.IndexSnapshot{
 		SchemaVersion: index.SchemaVersion,
 		Skills:        skills,
-		Edges:         analyzers.References(idx).Edges,
-		Diagnostics:   run(idx, rs, opts),
+		Edges:         in.Analysis.References.Edges,
+		Diagnostics:   run(in, rs),
 	}
 }
 
 // run はルールを適用し、診断を決定的な順に並べて返す（NFR-05）。
-func run(idx *index.Index, rs []Rule, opts Options) []index.Diagnostic {
+func run(in Input, rs []Rule) []index.Diagnostic {
 	diags := []index.Diagnostic{}
 	for _, r := range rs {
-		for _, f := range r.Check(idx, opts) {
+		for _, f := range r.Check(in) {
 			diags = append(diags, index.Diagnostic{
 				RuleID:   r.ID,
 				Severity: r.Severity,

@@ -58,7 +58,7 @@ func TestW006_Misplaced(t *testing.T) {
 
 func TestW006_Message(t *testing.T) {
 	idx := &index.Index{Root: ".claude/skills", Misplaced: []string{".claude/skills/SKILL.md"}}
-	got := checkW006(idx, Options{})
+	got := checkW006(Input{Index: idx})
 	want := "標準配置外の SKILL.md のため SKILL として扱いません（.claude/skills/<name>/SKILL.md に置いてください）"
 	if len(got) != 1 || got[0].Message != want {
 		t.Errorf("checkW006 = %+v, want message %q", got, want)

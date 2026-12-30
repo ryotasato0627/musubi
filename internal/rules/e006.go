@@ -17,9 +17,9 @@ func init() {
 // maxDescriptionLen は description の最大文字数。
 const maxDescriptionLen = 1024
 
-func checkE006(idx *index.Index, _ Options) []Finding {
+func checkE006(in Input) []Finding {
 	var fs []Finding
-	for _, fm := range idx.Frontmatters {
+	for _, fm := range in.Index.Frontmatters {
 		if fm.Err != nil {
 			continue // E001 で報告する
 		}

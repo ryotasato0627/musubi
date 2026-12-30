@@ -14,11 +14,11 @@ func init() {
 	register(Rule{ID: "E005", Severity: index.SeverityError, Check: checkE005})
 }
 
-func checkE005(idx *index.Index, _ Options) []Finding {
+func checkE005(in Input) []Finding {
 	groups := map[string][]index.Frontmatter{}
 	var order []string
 	// Frontmatters は SkillID の昇順なので、各まとまりの先頭が ID の最小になる。
-	for _, fm := range idx.Frontmatters {
+	for _, fm := range in.Index.Frontmatters {
 		v := fm.Fields.Name
 		if fm.Err != nil || v == nil || v.Kind != parser.KindString || v.Text == "" {
 			continue

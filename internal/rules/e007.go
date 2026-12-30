@@ -12,9 +12,9 @@ func init() {
 	register(Rule{ID: "E007", Severity: index.SeverityError, Check: checkE007})
 }
 
-func checkE007(idx *index.Index, _ Options) []Finding {
+func checkE007(in Input) []Finding {
 	var fs []Finding
-	for _, r := range idx.References {
+	for _, r := range in.Index.References {
 		t := r.Target
 		if !t.Class.Checked() || t.Exists || t.Err != nil {
 			continue // 読めなかったものは E008 で報告する
