@@ -12,11 +12,11 @@ func init() {
 	register(Rule{ID: "W006", Severity: index.SeverityWarn, Check: checkW006})
 }
 
-func checkW006(idx *index.Index, _ Options) []Finding {
-	fs := make([]Finding, 0, len(idx.Misplaced))
-	for _, file := range idx.Misplaced {
+func checkW006(in Input) []Finding {
+	fs := make([]Finding, 0, len(in.Index.Misplaced))
+	for _, file := range in.Index.Misplaced {
 		fs = append(fs, Finding{
-			Message:  fmt.Sprintf("標準配置外の %[1]s のため SKILL として扱いません（%[2]s/<name>/%[1]s に置いてください）", path.Base(file), idx.Root),
+			Message:  fmt.Sprintf("標準配置外の %[1]s のため SKILL として扱いません（%[2]s/<name>/%[1]s に置いてください）", path.Base(file), in.Index.Root),
 			Location: &index.Location{File: file},
 		})
 	}

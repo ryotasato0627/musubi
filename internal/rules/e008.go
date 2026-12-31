@@ -14,9 +14,9 @@ func init() {
 	register(Rule{ID: "E008", Severity: index.SeverityError, Check: checkE008})
 }
 
-func checkE008(idx *index.Index, _ Options) []Finding {
-	fs := make([]Finding, 0, len(idx.ScanErrors))
-	for _, e := range idx.ScanErrors {
+func checkE008(in Input) []Finding {
+	fs := make([]Finding, 0, len(in.Index.ScanErrors))
+	for _, e := range in.Index.ScanErrors {
 		fs = append(fs, Finding{
 			Message:  e008Message(e),
 			Location: &index.Location{File: e.File},

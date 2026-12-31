@@ -14,9 +14,9 @@ func init() {
 	register(Rule{ID: "E009", Severity: index.SeverityError, Check: checkE009})
 }
 
-func checkE009(idx *index.Index, _ Options) []Finding {
+func checkE009(in Input) []Finding {
 	var fs []Finding
-	for _, fm := range idx.Frontmatters {
+	for _, fm := range in.Index.Frontmatters {
 		if fm.Err != nil || fm.Fields.Metadata == nil {
 			continue // E001 で報告する。metadata が無ければ対象外
 		}

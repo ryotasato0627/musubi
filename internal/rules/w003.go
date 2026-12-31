@@ -26,10 +26,10 @@ func allowedKeys(extra []string) map[string]bool {
 	return m
 }
 
-func checkW003(idx *index.Index, opts Options) []Finding {
-	allowed := allowedKeys(opts.ExtraKeys)
+func checkW003(in Input) []Finding {
+	allowed := allowedKeys(in.Options.ExtraKeys)
 	var fs []Finding
-	for _, fm := range idx.Frontmatters {
+	for _, fm := range in.Index.Frontmatters {
 		if fm.Err != nil {
 			continue // E001 で報告する
 		}

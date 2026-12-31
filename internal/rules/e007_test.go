@@ -113,3 +113,22 @@ func TestE007_UnreadableIsE008(t *testing.T) {
 		t.Errorf("E008 = %+v, want one for %s/a/locked", got, root)
 	}
 }
+
+// E007・W004: SKILL.md からリンクでたどれる同じ SKILL 内の .md のリンクも調べ、位置はその .md の行・列にする（D15）。
+// SKILL.md からたどれない .md の中のリンクは調べない。
+func TestE007_FollowedMarkdown(t *testing.T) {
+	idx, repo := repoIndex(t, true, map[string]string{
+		".claude/skills/a/SKILL.md":            skillMD("a", "d") + "[guide](references/guide.md)\n",
+		".claude/skills/a/references/guide.md": "# guide\n\n[gone](gone.md) [shared](../../shared/x.md)\n",
+		".claude/skills/a/draft.md":            "[never](never.md) [abs](/etc/hosts)\n",
+		".claude/skills/shared/x.md":           "# x\n",
+	})
+	file := repo + "/.claude/skills/a/references/guide.md"
+	if got := diagnosticsOf(idx, "E007"); len(got) != 1 || got[0].Message != "リンク先のファイルがありません（gone.md）" ||
+		*got[0].Location != (index.Location{File: file, Line: 3, Column: 1}) {
+		t.Errorf("E007 = %+v, want one at %s:3:1", got, file)
+	}
+	if got := diagnosticsOf(idx, "W004"); len(got) != 1 || *got[0].Location != (index.Location{File: file, Line: 3, Column: 17}) {
+		t.Errorf("W004 = %+v, want one at %s:3:17", got, file)
+	}
+}

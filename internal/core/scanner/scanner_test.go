@@ -274,3 +274,43 @@ func write(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 }
+
+// I002: 各 SKILL の references/ 以下の通常のファイルを、深さを問わず昇順で記録する。.gitignore で除外されたもの・
+// シンボリックリンク・references/ の外のファイルは含めない。references/ がファイルの SKILL は何もしない。
+func TestI002_Scan_ReferenceFiles(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"a/SKILL.md":            "",
+		"a/references/z.md":     "",
+		"a/references/sub/x.md": "",
+		"a/.gitignore":          "references/tmp.md\n",
+		"a/references/tmp.md":   "",
+		"a/other.md":            "",
+		"b/SKILL.md":            "",
+		"b/references":          "not a directory",
+		"c/SKILL.md":            "",
+	}
+	for rel, src := range files {
+		f := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{"a/references/sub/x.md", "a/references/z.md"}
+	if err := os.Symlink("z.md", filepath.Join(root, "a", "references", "link.md")); err != nil {
+		t.Logf("シンボリックリンクを作れないため、リンクの除外は確かめない: %v", err)
+	}
+	res, err := Scan(root, Options{SkillFile: skillFile})
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	if !slices.Equal(res.ReferenceFiles, want) {
+		t.Errorf("ReferenceFiles = %v, want %v", res.ReferenceFiles, want)
+	}
+	if len(res.Errors) != 0 {
+		t.Errorf("Errors = %+v, want none", res.Errors)
+	}
+}

@@ -12,9 +12,9 @@ func init() {
 	register(Rule{ID: "E001", Severity: index.SeverityError, Check: checkE001})
 }
 
-func checkE001(idx *index.Index, _ Options) []Finding {
+func checkE001(in Input) []Finding {
 	var fs []Finding
-	for _, fm := range idx.Frontmatters {
+	for _, fm := range in.Index.Frontmatters {
 		if fm.Err == nil {
 			continue
 		}

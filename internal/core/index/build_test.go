@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"github.com/ryotasato0627/musubi/internal/core/parser"
@@ -45,7 +46,8 @@ func TestF01_Build(t *testing.T) {
 			{Rel: "beta", Target: filepath.Join(string(filepath.Separator)+"shared", "beta"), OutsideRepo: true, Allowed: true},
 			{Rel: "gamma", Target: filepath.Join(string(filepath.Separator)+"repo", "alpha")},
 		},
-		Duplicates: []scanner.Duplicate{{Rel: "gamma", Of: "alpha"}},
+		Duplicates:     []scanner.Duplicate{{Rel: "gamma", Of: "alpha"}},
+		ReferenceFiles: []string{"alpha/references/x.md"},
 	}
 	got := Build(scan)
 	str := func(text string, line, col int) *parser.Value {
@@ -64,9 +66,11 @@ func TestF01_Build(t *testing.T) {
 			{Path: r + "/beta", Target: "/shared/beta", OutsideRepo: true, Allowed: true},
 			{Path: r + "/gamma", Target: "/repo/alpha"},
 		},
-		Duplicates:   []Duplicate{{Path: r + "/gamma", Of: r + "/alpha"}},
-		Declarations: []Declaration{},
-		References:   []Reference{},
+		Duplicates:     []Duplicate{{Path: r + "/gamma", Of: r + "/alpha"}},
+		Declarations:   []Declaration{},
+		Documents:      []Document{{SkillID: r + "/alpha", File: r + "/alpha/SKILL.md"}, {SkillID: r + "/beta", File: r + "/beta/SKILL.md"}},
+		References:     []Reference{},
+		ReferenceFiles: []ReferenceFile{{SkillID: r + "/alpha", File: r + "/alpha/references/x.md"}},
 		Frontmatters: []Frontmatter{
 			{SkillID: r + "/alpha", File: r + "/alpha/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("alpha", 2, 7), Description: str("a", 3, 14), Keys: keys}},
 			{SkillID: r + "/beta", File: r + "/beta/SKILL.md", Lines: 4, Fields: parser.Frontmatter{Name: str("beta", 2, 7), Description: str("b", 3, 14), Keys: keys}},
@@ -197,5 +201,130 @@ func TestF04_Build_References(t *testing.T) {
 	}
 	if got := Build(res).References; !reflect.DeepEqual(got, want) {
 		t.Errorf("References =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// writeFiles は root からの相対パス（/ 区切り）と内容で、ファイルを作る。
+func writeFiles(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for rel, src := range files {
+		f := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// F-04, E007, W004: SKILL ファイルからリンクでたどれる同じ SKILL 内の .md も読み、そのリンクを References に加える（D15）。
+// 相対パスはリンクを書いたファイルの場所を基準にする。幅優先でたどり、循環していても 1 ファイル 1 回だけ読む。
+// .md でないファイル・存在しないファイル・他の SKILL のファイル・SKILL ファイルからたどれない .md は読まない。
+func TestF04_Build_FollowsMarkdownLinks(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{
+		"a/SKILL.md":            "[r](references/a.md) [i](img.png) [m](gone.md) [o](../b/SKILL.md) [b](references/b.md)\n",
+		"a/img.png":             "png",
+		"a/references/a.md":     "[b](b.md) [self](../SKILL.md) [x](sub/x.md)\n",
+		"a/references/b.md":     "[a](a.md)\n",
+		"a/references/sub/x.md": "[up](../../missing.md)\n",
+		"a/draft.md":            "[never](nowhere.md)\n",
+		"b/SKILL.md":            "[a](../a/references/a.md)\n",
+	})
+	res, err := scanner.Scan(root, scanner.Options{SkillFile: "SKILL.md"})
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	idx := Build(res)
+	r := filepath.ToSlash(root)
+	wantDocs := []Document{
+		{SkillID: r + "/a", File: r + "/a/SKILL.md"},
+		{SkillID: r + "/a", File: r + "/a/references/a.md"},
+		{SkillID: r + "/a", File: r + "/a/references/b.md"},
+		{SkillID: r + "/a", File: r + "/a/references/sub/x.md"},
+		{SkillID: r + "/b", File: r + "/b/SKILL.md"},
+	}
+	if !reflect.DeepEqual(idx.Documents, wantDocs) {
+		t.Errorf("Documents =\n%+v\nwant\n%+v", idx.Documents, wantDocs)
+	}
+	type link struct{ file, dest, target string }
+	var got []link
+	for _, ref := range idx.References {
+		got = append(got, link{ref.File, ref.Dest, ref.Target.Path})
+	}
+	a := r + "/a/"
+	want := []link{
+		{a + "SKILL.md", "references/a.md", a + "references/a.md"},
+		{a + "SKILL.md", "img.png", a + "img.png"},
+		{a + "SKILL.md", "gone.md", a + "gone.md"},
+		{a + "SKILL.md", "../b/SKILL.md", r + "/b/SKILL.md"},
+		{a + "SKILL.md", "references/b.md", a + "references/b.md"},
+		{a + "references/a.md", "b.md", a + "references/b.md"},
+		{a + "references/a.md", "../SKILL.md", a + "SKILL.md"},
+		{a + "references/a.md", "sub/x.md", a + "references/sub/x.md"},
+		{a + "references/b.md", "a.md", a + "references/a.md"},
+		{a + "references/sub/x.md", "../../missing.md", a + "missing.md"},
+		{r + "/b/SKILL.md", "../a/references/a.md", a + "references/a.md"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("References =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// F-04: SKILL の中のシンボリックリンク（ファイルへのもの・途中のディレクトリへのもの）はたどらない（design.md 2 章）。
+func TestF04_Build_DoesNotFollowSymlinks(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{
+		"a/SKILL.md":        "[l](link.md) [d](dir/x.md)\n",
+		"a/references/x.md": "[m](missing.md)\n",
+	})
+	if err := os.Symlink("references/x.md", filepath.Join(root, "a", "link.md")); err != nil {
+		t.Skipf("シンボリックリンクを作れない: %v", err)
+	}
+	if err := os.Symlink("references", filepath.Join(root, "a", "dir")); err != nil {
+		t.Skipf("シンボリックリンクを作れない: %v", err)
+	}
+	res, err := scanner.Scan(root, scanner.Options{SkillFile: "SKILL.md"})
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	r := filepath.ToSlash(root)
+	idx := Build(res)
+	if want := []Document{{SkillID: r + "/a", File: r + "/a/SKILL.md"}}; !reflect.DeepEqual(idx.Documents, want) {
+		t.Errorf("Documents = %+v, want %+v", idx.Documents, want)
+	}
+	if n := len(idx.References); n != 2 {
+		t.Errorf("References = %d, want 2 (SKILL.md only)", n)
+	}
+}
+
+// F-04, E008: たどった .md を読めなければ探索エラーとして記録し、ほかのファイルは続けて読む。
+func TestF04_Build_UnreadableMarkdown(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("Windows と root では読めないファイルを作れない")
+	}
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{
+		"a/SKILL.md":  "[l](locked.md) [o](ok.md)\n",
+		"a/locked.md": "[x](x.md)\n",
+		"a/ok.md":     "# ok\n",
+	})
+	locked := filepath.Join(root, "a", "locked.md")
+	if err := os.Chmod(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	res, err := scanner.Scan(root, scanner.Options{SkillFile: "SKILL.md"})
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	r := filepath.ToSlash(root)
+	idx := Build(res)
+	if len(idx.ScanErrors) != 1 || idx.ScanErrors[0].File != r+"/a/locked.md" || idx.ScanErrors[0].Kind != scanner.ErrUnreadable {
+		t.Errorf("ScanErrors = %+v, want one for %s/a/locked.md", idx.ScanErrors, r)
+	}
+	want := []Document{{SkillID: r + "/a", File: r + "/a/SKILL.md"}, {SkillID: r + "/a", File: r + "/a/ok.md"}}
+	if !reflect.DeepEqual(idx.Documents, want) {
+		t.Errorf("Documents = %+v, want %+v", idx.Documents, want)
 	}
 }
